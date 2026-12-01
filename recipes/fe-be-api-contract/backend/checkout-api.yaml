@@ -1,0 +1,64 @@
+openapi: 3.0.3
+info:
+  title: Checkout API
+  version: 2.0.0
+paths:
+  /checkouts/{id}:
+    get:
+      summary: Read one checkout
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The checkout
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Checkout"
+components:
+  schemas:
+    Checkout:
+      type: object
+      required: [id, status, total_cents, currency, items]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [open, requires_action, paid, expired]
+        total_cents:
+          type: integer
+          description: Total in the smallest unit of the currency.
+        currency:
+          type: string
+          example: USD
+        discount:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Discount"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+    Discount:
+      type: object
+      required: [code, amount_cents]
+      properties:
+        code:
+          type: string
+        amount_cents:
+          type: integer
+    Item:
+      type: object
+      required: [sku, quantity, unit_price_cents]
+      properties:
+        sku:
+          type: string
+        quantity:
+          type: integer
+        unit_price_cents:
+          type: integer
