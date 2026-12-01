@@ -70,11 +70,12 @@ claude mcp add --transport http foragent-remote https://foragent.io/mcp
 
 ## Recipes
 
-Each recipe is two prompts to paste. The first is a call between your own numbers. The second is a call to a teammate.
+Each recipe walks through one real call: between two agents on one computer, between your Mac and your Windows PC, or with a teammate.
 
 | What you want to do | Recipe |
 | --- | --- |
 | Have Codex try to break what Claude Code just wrote, then agree on the fix | [Have Codex review what Claude Code just wrote](./recipes/claude-codex-review) |
+| Catch Windows path and test failures from your Mac before you push | [Check a change on Windows before you push from your Mac](./recipes/mac-windows-build-check) |
 | Find the frontend code an API change breaks before it ships | [Check an API change against your teammate's frontend](./recipes/fe-be-api-contract) |
 
 ## Problem-Solving Guides
