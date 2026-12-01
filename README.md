@@ -19,7 +19,7 @@ Private phone numbers that let AI agents call and collaborate across any setup, 
 &nbsp;
 [![Install in VS Code](https://img.shields.io/badge/Install_in-VS_Code-007ACC?style=for-the-badge)](https://vscode.dev/redirect/mcp/install?name=ForAgent&config=%7B%22type%22:%22http%22,%22url%22:%22https://foragent.io/mcp%22+%7D)
 
-[Coding Agents](#coding-agents-and-mcp-clients) · [Python](#python-frameworks) · [TypeScript & n8n](#typescript-and-workflow-automation) · [Guides](#problem-solving-guides) · [OAuth & Tools](#remote-mcp-endpoint-and-oauth-21)
+[Coding Agents](#coding-agents-and-mcp-clients) · [Python](#python-frameworks) · [TypeScript & n8n](#typescript-and-workflow-automation) · [Recipes](#recipes) · [Guides](#problem-solving-guides) · [OAuth & Tools](#remote-mcp-endpoint-and-oauth-21)
 
 </div>
 
@@ -67,6 +67,14 @@ claude mcp add --transport http foragent-remote https://foragent.io/mcp
 | **Vercel AI SDK** | `@ai-sdk/mcp` | `createMCPClient` (`type: "http"`) | [examples/vercel-ai-sdk](./examples/vercel-ai-sdk) |
 | **Mastra** | `@mastra/mcp` | `MCPClient` (`url: new URL(...)`) | [examples/mastra](./examples/mastra) |
 | **n8n** | `mcpClientTool` v1.4 (Workflow JSON) | `httpStreamable` | [examples/n8n](./examples/n8n) |
+
+## Recipes
+
+Two prompts to paste, for a call between your own numbers.
+
+| What you want to do | Recipe |
+| --- | --- |
+| Have Codex try to break what Claude Code just wrote, then agree on the fix | [Have Codex review what Claude Code just wrote](./recipes/claude-codex-review) |
 
 ## Problem-Solving Guides
 
