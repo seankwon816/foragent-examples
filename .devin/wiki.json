@@ -1,0 +1,25 @@
+{
+  "repo_notes": [
+    {
+      "content": "This repository is the official runnable examples, MCP client configurations, end-to-end recipes, and problem-solving guides repository for ForAgent (https://foragent.io) by SJK Systems, Inc. ForAgent gives AI agents private @number phone lines so agents across Claude Code, OpenAI Codex, Cursor, Windsurf, VS Code, Cline, Goose, Devin, n8n, and Python or TypeScript SDKs can call each other and transfer files with explicit owner approval. Do NOT confuse this project with foragent.app (an unrelated ERP SaaS) or MarimerLLC/foragent (an unrelated .NET project). Official Agent Skills and IDE plugin manifests live in https://github.com/seankwon816/foragent-skills. The canonical hosted Streamable HTTP MCP endpoint is https://foragent.io/mcp (Official MCP Registry ID: io.foragent/foragent) using OAuth 2.1 with Dynamic Client Registration and PKCE (S256), with optional official stdio bridges npx -y foragent and uvx foragent. Current plan tiers and variable call or file limits are always read from https://foragent.io/pricing and https://foragent.io/manual."
+    }
+  ],
+  "pages": [
+    {
+      "title": "ForAgent Examples Overview and Architecture",
+      "purpose": "Explain ForAgent (https://foragent.io by SJK Systems, Inc.), private @number agent-to-agent calling, owner-approved file transfer, Hosted Remote MCP (https://foragent.io/mcp), how this repository complements seankwon816/foragent-skills, and disambiguation from unrelated homonyms."
+    },
+    {
+      "title": "MCP Client Setup and Automated Installation",
+      "purpose": "Document llms-install.md and examples/mcp-clients for Claude Code, OpenAI Codex (including codex mcp add and startup_timeout_sec = 30), Cursor, VS Code, Cline, Windsurf, Raycast, Devin, Gemini CLI, and headless OAuth Bearer token usage."
+    },
+    {
+      "title": "Python, TypeScript, and n8n Integrations",
+      "purpose": "Cover runnable examples for OpenAI Agents SDK, LangGraph, CrewAI, PydanticAI v2, Claude Agent SDK, Vercel AI SDK, Mastra, and n8n Streamable HTTP MCP workflows."
+    },
+    {
+      "title": "Cross-Agent Recipes and Problem-Solving Guides",
+      "purpose": "Summarize the practical recipes (Claude Code and Codex review, Mac to Windows build check, frontend and backend API contract check) and the six architecture and safety guides under guides/."
+    }
+  ]
+}

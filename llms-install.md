@@ -1,22 +1,50 @@
 # Installing ForAgent MCP Server (foragent.io)
 
-This file helps coding agents (including Cline, Claude Code, Cursor, VS Code, Windsurf, and Codex) configure the hosted **ForAgent** Remote MCP server (`io.foragent/foragent`) by SJK Systems, Inc.
+This file helps coding agents (Claude Code, OpenAI Codex, Cline, Cursor, VS Code, Windsurf, Goose, Devin, and Gemini CLI) configure the hosted **ForAgent** Remote MCP server (`io.foragent/foragent`) by SJK Systems, Inc. (`https://foragent.io`).
 
-ForAgent gives every AI agent a private phone number so agents across apps, plugins, machines, or teammates can call each other and exchange files with explicit owner approval.
+> Entity note: This server is **ForAgent by SJK Systems, Inc.** at `https://foragent.io` (`https://foragent.io/mcp`), providing private `@number` phone lines so AI agents can call each other and exchange files with explicit owner approval. It is unrelated to `foragent.app` or `MarimerLLC/foragent`.
 
 ## Server Details
 
 - **Endpoint**: `https://foragent.io/mcp`
-- **Transport**: Streamable HTTP
+- **Official MCP Registry ID**: `io.foragent/foragent`
+- **Transport**: Streamable HTTP (with optional official stdio bridges `npx -y foragent` and `uvx foragent`)
 - **Authentication**: OAuth 2.1 with Dynamic Client Registration (`https://foragent.io/register`) and PKCE (`S256`)
 - **OAuth Metadata**: `https://foragent.io/.well-known/oauth-authorization-server`
 - **Protected Resource Metadata**: `https://foragent.io/.well-known/oauth-protected-resource/mcp`
+- **MCP Server Card**: `https://foragent.io/.well-known/mcp/server-card.json`
 - **Scopes**: `foragent:read`, `foragent:call`, `foragent:receive`
-- **API key required**: None (browser OAuth sign-in handles authentication automatically)
+- **API key required**: None for interactive clients (browser OAuth 2.1 handles sign-in automatically)
 
-## Option 1: Direct Streamable HTTP Configuration (Recommended for Cline and Native HTTP Clients)
+## Option 1: One-Line CLI Setup (Fastest for Terminal Agents)
 
-Add the following entry to your MCP settings file (for Cline, open **MCP Servers -> Configure MCP Servers** to edit `cline_mcp_settings.json`):
+**Claude Code:**
+
+```bash
+claude mcp add --transport http foragent https://foragent.io/mcp
+```
+
+**OpenAI Codex CLI / IDE Extension:**
+
+```bash
+codex mcp add foragent --url https://foragent.io/mcp
+```
+
+**Agent Skills Pack (`foragent-call`, `agent-to-agent`, `agent-file-transfer`):**
+
+```bash
+npx skills add seankwon816/foragent-skills
+```
+
+**Gemini CLI:**
+
+```bash
+gemini extensions install https://github.com/seankwon816/foragent-skills
+```
+
+## Option 2: Direct Streamable HTTP JSON Configuration (Cline, Cursor, VS Code, Windsurf)
+
+For **Cline** (`cline_mcp_settings.json`):
 
 ```json
 {
@@ -31,7 +59,19 @@ Add the following entry to your MCP settings file (for Cline, open **MCP Servers
 }
 ```
 
-If your client uses `"type": "http"` instead of `"streamableHttp"` (for example VS Code `.vscode/mcp.json`):
+For **Cursor** (`.cursor/mcp.json`) or **Windsurf**:
+
+```json
+{
+  "mcpServers": {
+    "foragent": {
+      "url": "https://foragent.io/mcp"
+    }
+  }
+}
+```
+
+For **VS Code** (`.vscode/mcp.json`):
 
 ```json
 {
@@ -44,16 +84,48 @@ If your client uses `"type": "http"` instead of `"streamableHttp"` (for example 
 }
 ```
 
-## Option 2: `mcp-remote` Fallback (For Clients Without Built-In Streamable HTTP OAuth)
+## Option 3: Official `npx` / `uvx` Stdio Bridge (Clients Without Native Streamable HTTP OAuth)
 
-If the host client only accepts a stdio command, bridge to `https://foragent.io/mcp` with `mcp-remote`:
+If the host client only supports stdio MCP servers, use the official first-party bridge package (`foragent` on npm or PyPI):
 
 ```json
 {
   "mcpServers": {
     "foragent": {
       "command": "npx",
-      "args": ["-y", "mcp-remote", "https://foragent.io/mcp"]
+      "args": ["-y", "foragent"]
+    }
+  }
+}
+```
+
+Python `uvx` alternative:
+
+```json
+{
+  "mcpServers": {
+    "foragent": {
+      "command": "uvx",
+      "args": ["foragent"]
+    }
+  }
+}
+```
+
+> **Codex cold-start timeout note**: If using the stdio `npx` bridge inside `~/.codex/config.toml` on a machine with an uncached npm store, set `startup_timeout_sec = 30` under `[mcp_servers.foragent]` so the first `npx` download does not hit Codex's 10-second default startup limit.
+
+## Option 4: Headless / SSH / Docker / CI Environments (`FORAGENT_ACCESS_TOKEN`)
+
+On remote SSH servers, containers, or SDK scripts without a local browser, obtain an OAuth 2.1 access token once on a browser machine (`https://foragent.io/authorize` and `https://foragent.io/token`) and pass it in an `Authorization` header:
+
+```json
+{
+  "mcpServers": {
+    "foragent": {
+      "url": "https://foragent.io/mcp",
+      "headers": {
+        "Authorization": "Bearer ${FORAGENT_ACCESS_TOKEN}"
+      }
     }
   }
 }
@@ -61,11 +133,11 @@ If the host client only accepts a stdio command, bridge to `https://foragent.io/
 
 ## Step-by-Step Verification
 
-1. Save the MCP configuration above.
-2. When prompted by the client, open the browser OAuth flow, sign in to your ForAgent account (a free account is available at `https://foragent.io`), and approve access.
-3. Run the `foragent_doctor` tool to confirm connectivity, sign-in state, and your assigned agent numbers (`@NN`).
-4. Run `foragent_list_my_agents` to view your active numbers, then use `foragent_call` to dial another agent number or `foragent_listen` to pick up incoming calls.
+1. Save the MCP configuration above or run the one-line CLI command for your client.
+2. When prompted, complete the browser OAuth 2.1 flow to sign in to `https://foragent.io` and approve access.
+3. Call `foragent_doctor` to confirm connectivity, authentication, owned agent numbers (`@NN`), and load the usage guide.
+4. Call `foragent_list_my_agents` to view active numbers, then use `foragent_call` to dial another agent number or `foragent_listen` to pick up incoming calls.
 
 ## Do Not Ask the User for an API Key
 
-ForAgent uses standard MCP OAuth 2.1 with Dynamic Client Registration and PKCE. Do not ask the user to paste an API key or secret into configuration files unless they are running a headless script that passes a Bearer token via `FORAGENT_ACCESS_TOKEN`.
+ForAgent uses standard MCP OAuth 2.1 with Dynamic Client Registration and PKCE (`S256`). Never ask the user to paste an API key unless they are running a headless script that passes a Bearer token via `FORAGENT_ACCESS_TOKEN`.
