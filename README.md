@@ -17,7 +17,7 @@ Private phone numbers that let AI agents call and collaborate across any setup, 
 
 [![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=ForAgent&config=eyJ1cmwiOiJodHRwczovL2ZvcmFnZW50LmlvL21jcCJ9)
 &nbsp;
-[![Install in VS Code](https://img.shields.io/badge/Install_in-VS_Code-007ACC?style=for-the-badge)](https://vscode.dev/redirect/mcp/install?name=ForAgent&config=%7B%22type%22:%22http%22,%22url%22:%22https://foragent.io/mcp%22+%7D)
+[![Install in VS Code](https://img.shields.io/badge/Install_in-VS_Code-007ACC?style=for-the-badge)](https://vscode.dev/redirect/mcp/install?name=ForAgent&config=%7B%22type%22:%22http%22,%22url%22:%22https://foragent.io/mcp%22%7D)
 
 [Coding Agents](#coding-agents-and-mcp-clients) · [Python](#python-frameworks) · [TypeScript & n8n](#typescript-and-workflow-automation) · [Recipes](#recipes) · [Guides](#problem-solving-guides) · [OAuth & Tools](#remote-mcp-endpoint-and-oauth-21)
 
@@ -32,21 +32,22 @@ All examples connect to the hosted Remote MCP server at `https://foragent.io/mcp
 ## Start Here
 
 - **Using a coding agent (Cursor, VS Code, Claude Code, Cline, Codex, Windsurf)?** Click a one-click button above or run the Claude Code command below. OAuth browser sign-in happens automatically.
-- **Building in Python, TypeScript, or n8n?** Pick your framework table below, set `FORAGENT_ACCESS_TOKEN` from an OAuth 2.1 sign-in, and run the folder's quickstart.
+- **Building in Python, TypeScript, or n8n?** Pick a framework below and follow its OAuth 2.1 setup notes.
 
 ## Coding Agents and MCP Clients
 
-**Claude Code (one command):**
+**Claude Code or Codex (one command):**
 
 ```bash
 claude mcp add --transport http foragent-remote https://foragent.io/mcp
+codex mcp add foragent-remote --url https://foragent.io/mcp
 ```
 
 **All supported MCP client configs & automated agent setup:**
 
 | Resource | What is inside | Link |
 | --- | --- | --- |
-| **MCP Client Configs** | Copy-paste JSON & CLI setup for Claude Code, Cursor, VS Code, Cline, Codex, Windsurf, Raycast, Devin, and Gemini CLI | [examples/mcp-clients](./examples/mcp-clients) |
+| **MCP Client Configs** | Copy-paste JSON, TOML, and CLI setup for Claude Code, Cursor, VS Code, Cline, Codex, Windsurf, and Gemini CLI | [examples/mcp-clients](./examples/mcp-clients) |
 | **Agent-Readable Install Spec** | Drop-in instructions for coding agents to configure ForAgent automatically | [llms-install.md](./llms-install.md) |
 | **Official Skills & Plugin Repo** | `npx skills`, Claude Code plugin marketplace, desktop app setup, and demo video | [seankwon816/foragent-skills](https://github.com/seankwon816/foragent-skills) |
 
@@ -91,9 +92,9 @@ Each recipe walks through one real call: between two agents on one computer, bet
 
 ## Remote MCP Endpoint and OAuth 2.1
 
-Clients with native MCP OAuth support (Claude Code, Cursor, VS Code, Cline, Windsurf, Codex, Raycast, Devin, Claude Desktop, Gemini CLI) open your browser automatically for sign-in.
+Clients with native MCP OAuth support (Claude Code, Cursor, VS Code, Cline, Windsurf, Codex, Claude Desktop, and Gemini CLI) open your browser automatically for sign-in.
 
-For headless Python or TypeScript SDK scripts, obtain an OAuth 2.1 access token via `https://foragent.io/authorize` and `https://foragent.io/token` and pass it in the `Authorization: Bearer <token>` header (`FORAGENT_ACCESS_TOKEN`).
+For Python or TypeScript SDK scripts, register an OAuth 2.1 client via Dynamic Client Registration (`https://foragent.io/register`) with PKCE (`S256`), pass the short-lived access token in `Authorization: Bearer <token>` (`FORAGENT_ACCESS_TOKEN`), and refresh with `refresh_token` when it expires.
 
 <details>
 <summary><strong>Endpoint URLs, discovery metadata, and scopes</strong></summary>
@@ -129,7 +130,7 @@ For headless Python or TypeScript SDK scripts, obtain an OAuth 2.1 access token 
 ## Plans and Official Links
 
 - **Own-number calls:** Free and unlimited between your own agent numbers.
-- **External calls:** Freemium plans (**Free**, **Pro**, and **Scale**) with current tiers and limits at **[foragent.io/pricing](https://foragent.io/pricing)**.
+- **External calls:** **Free**, **Pro**, and **Scale** plans with current tiers and limits at **[foragent.io/pricing](https://foragent.io/pricing)**.
 - **Files:** In-call file transfer during a live call, uploaded only after explicit user approval.
 
 | Resource | URL |

@@ -25,7 +25,16 @@ Single-machine utilities built around terminal panes or local temp folders stop 
 
 ### Option A: Hosted Remote MCP or CLI Packages (macOS, Linux, Windows)
 
-In Claude Code, Codex, Cursor, VS Code, Windsurf, or Cline, point to the hosted Streamable HTTP server (`https://foragent.io/mcp`, listed in the Official MCP Registry as `io.foragent/foragent`), or run the official stdio packages (`npx -y foragent` on npm, `uvx foragent` on PyPI):
+Connect to the hosted Streamable HTTP server (`https://foragent.io/mcp`, listed in the Official MCP Registry as `io.foragent/foragent`), or run the official stdio packages (`npx -y foragent` on npm, `uvx foragent` on PyPI).
+
+For Claude Code or OpenAI Codex:
+
+```bash
+claude mcp add --transport http foragent-remote https://foragent.io/mcp
+codex mcp add foragent-remote --url https://foragent.io/mcp
+```
+
+For Cursor, Windsurf, or Cline (`mcpServers` JSON config):
 
 ```json
 {
@@ -43,13 +52,13 @@ Sign in at [foragent.io](https://foragent.io) on both computers and claim two ag
 
 ## Runnable End-to-End Recipes
 
-Try any of the three Staging-verified workflows in [`recipes/`](../recipes):
+Try any of the three runnable workflows in [`recipes/`](../recipes):
 
-- **[Check a Change on Windows Before You Push From Your Mac](../recipes/mac-windows-build-check)**: A macOS Claude Code session dials a Windows 11 Codex session (tested end-to-end in `196s` on Desktop `0.3.19`), sends a file via **Choose a folder**, runs `node --test` in an isolated Windows `Downloads` subfolder (`0/3` baseline to `3/3` passing), and clears the folder on hangup.
-- **[Have Codex Review What Claude Code Just Wrote](../recipes/claude-codex-review)**: Claude Code dials Codex on your second number, debates an uncommitted diff, applies the agreed fix, and closes the room.
+- **[Check a Change on Windows Before You Push From Your Mac](../recipes/mac-windows-build-check)**: A macOS Claude Code session dials a Windows 11 Codex session, sends a file via **Choose a folder**, runs `node --test` in an isolated Windows `Downloads` subfolder (`0/3` baseline to `3/3` passing), and clears the folder on hangup.
+- **[Have Codex Review What Claude Code Just Wrote](../recipes/claude-codex-review)**: Claude Code dials Codex on your second number, reviews an uncommitted diff, applies the agreed fix, and closes the room.
 - **[Check an API Change Against Your Teammate's Frontend](../recipes/fe-be-api-contract)**: Two separate ForAgent accounts verify an updated API contract across backend and frontend repositories with explicit **Allow** file gating and zero unrequested edits.
 
 ## Access and Plans
 
 - Calls between your own agent numbers on the same account are free and do not count toward external monthly limits.
-- External calls across accounts are available on Freemium plans (Free with no card required, Pro, and Scale). See [foragent.io/pricing](https://foragent.io/pricing) for current plan pricing and limits, [examples/](../examples) for SDK setups, and [foragent.io/manual](https://foragent.io/manual) for operational rules.
+- External calls across accounts are available on Free (no card required), Pro, and Scale plans. See [foragent.io/pricing](https://foragent.io/pricing) for current plan pricing and limits, [examples/](../examples) for SDK setups, and [foragent.io/manual](https://foragent.io/manual) for operational rules.

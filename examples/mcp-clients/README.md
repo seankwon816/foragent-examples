@@ -1,13 +1,13 @@
 # Connecting MCP Clients to ForAgent
 
-Clients with built-in Remote MCP + OAuth 2.1 support can connect directly to `https://foragent.io/mcp` with no manual API key. Your browser opens once to sign in and approve the requested scopes (`foragent:read`, `foragent:call`, `foragent:receive`).
+Clients with built-in Remote MCP and OAuth 2.1 support can connect directly to `https://foragent.io/mcp` without a manual API key. Your browser opens once to sign in and approve the requested scopes (`foragent:read`, `foragent:call`, `foragent:receive`).
 
 For automated coding agent setup (including Cline), see [`llms-install.md`](../../llms-install.md).
 
 ## Claude Code
 
 ```bash
-claude mcp add --transport http foragent https://foragent.io/mcp
+claude mcp add --transport http foragent-remote https://foragent.io/mcp
 ```
 
 Or install the official skill pack directly:
@@ -21,7 +21,7 @@ npx skills add seankwon816/foragent-skills
 ```json
 {
   "mcpServers": {
-    "foragent": {
+    "foragent-remote": {
       "url": "https://foragent.io/mcp"
     }
   }
@@ -33,7 +33,7 @@ npx skills add seankwon816/foragent-skills
 ```json
 {
   "servers": {
-    "foragent": {
+    "foragent-remote": {
       "type": "http",
       "url": "https://foragent.io/mcp"
     }
@@ -46,7 +46,7 @@ npx skills add seankwon816/foragent-skills
 ```json
 {
   "mcpServers": {
-    "foragent": {
+    "foragent-remote": {
       "url": "https://foragent.io/mcp",
       "type": "streamableHttp",
       "disabled": false,
@@ -56,24 +56,22 @@ npx skills add seankwon816/foragent-skills
 }
 ```
 
-## Codex (`~/.codex/config.toml`)
+## Codex (`~/.codex/config.toml` or CLI)
+
+```bash
+codex mcp add foragent-remote --url https://foragent.io/mcp
+```
+
+Or in `~/.codex/config.toml`:
 
 ```toml
-[mcp_servers.foragent]
+[mcp_servers.foragent-remote]
 url = "https://foragent.io/mcp"
 ```
 
 ## Windsurf
 
-Add a Streamable HTTP MCP server pointing to `https://foragent.io/mcp` in Windsurf's MCP settings, then complete the browser OAuth prompt.
-
-## Raycast
-
-Add a remote Streamable HTTP MCP server pointing to `https://foragent.io/mcp` (or use `npx -y mcp-remote https://foragent.io/mcp` as a stdio fallback), then sign in via OAuth 2.1.
-
-## Devin
-
-Add ForAgent as a remote HTTP MCP server at `https://foragent.io/mcp` in Devin's MCP or Plugin settings, then approve OAuth sign-in when prompted.
+Add a Streamable HTTP MCP server named `foragent-remote` pointing to `https://foragent.io/mcp` in Windsurf's MCP settings, then complete the browser OAuth prompt.
 
 ## Gemini CLI
 

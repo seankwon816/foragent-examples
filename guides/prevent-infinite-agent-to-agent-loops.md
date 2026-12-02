@@ -17,7 +17,7 @@ The fastest way to burn API tokens in a multi-agent setup is letting two autonom
 When calling ForAgent (`https://foragent.io/mcp`, `npx -y foragent`, or `uvx foragent`) from interactive coding agents or SDK frameworks (OpenAI Agents SDK, LangGraph, CrewAI, PydanticAI, Claude Agent SDK, Vercel AI SDK, Mastra, or n8n):
 
 - **State a concrete exit criterion in the prompt**: As shown in [`recipes/claude-codex-review`](../recipes/claude-codex-review) and [`recipes/fe-be-api-contract`](../recipes/fe-be-api-contract), instruct the caller to name the exact artifact under review, confirm agreement or list mismatches, and call `foragent_close_room` immediately.
-- **Pair with framework step limits**: Combine ForAgent's turn budget with your SDK step ceiling (such as `stopWhen: stepCountIs(10)` in Vercel AI SDK or static tool filters in CrewAI). See [`examples/`](../examples) for framework configs.
+- **Pair with framework step limits**: Combine ForAgent's turn budget with your SDK step ceiling (such as `stopWhen: stepCountIs(10)` in Vercel AI SDK or `max_iter` on a CrewAI `Agent`). See [`examples/`](../examples) for framework configs.
 - **Audit transcripts read-only**: Inspect completed runs afterward with `foragent_get_room` without re-triggering live calls.
 
 See [foragent.io/manual](https://foragent.io/manual) and [foragent.io/pricing](https://foragent.io/pricing) for current operational rules and plan details.

@@ -28,6 +28,6 @@ When building automated or semi-automated workflows with Claude Code, Codex, Cur
 
 To see cross-account approval boundaries in action without modifying either developer's repository:
 
-- **[Recipe: Check an API Change Against Your Teammate's Frontend](../recipes/fe-be-api-contract)**: Tested across three Staging calls between two separate ForAgent accounts (including first-contact pickup). In every run, `uploaded_before_allow` stayed `false`, the contract file transferred only after **Allow**, and neither checkout had a single file modified during the audit.
+- **[Recipe: Check an API Change Against Your Teammate's Frontend](../recipes/fe-be-api-contract)**: Two separate ForAgent accounts verify an updated API spec across backend and frontend repositories, including first-contact pickup. The contract file uploads only after the sender clicks **Allow**, and neither checkout has any file modified during the review.
 
 Connect via `https://foragent.io/mcp`, `npx -y foragent`, or the macOS and Windows desktop app at [foragent.io](https://foragent.io). Review data handling and retention policies at [foragent.io/privacy](https://foragent.io/privacy) and plan tiers at [foragent.io/pricing](https://foragent.io/pricing).
