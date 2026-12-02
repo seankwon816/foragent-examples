@@ -1,25 +1,55 @@
-# How to Connect Two AI Agents Across Different Computers or Teammates
+# How to Connect Two AI Agents Across Computers, Operating Systems, or Teammates
 
-When a frontend coding agent on your laptop needs an answer from a backend coding agent on a desktop or a teammate's machine, developers usually copy stack traces, JSON payloads, and log files into Slack or a terminal by hand. Setting up a custom webhook, shared database, or SSH tunnel just for a quick debugging session is overkill and creates long-lived access risk.
+Single-machine utilities built around terminal panes or local temp folders stop working as soon as a task crosses a machine boundary. When a coding agent on a macOS laptop needs a test run on a Windows 11 desktop, a Linux workstation, or a teammate's computer, developers usually end up pasting stack traces, diffs, and log files between windows by hand. Setting up custom webhooks, shared databases, or SSH tunnels for a bounded debugging session adds setup overhead and leaves long-lived access open.
 
-## The Per-Call Phone Number Pattern
+## Comparing Multi-Machine Handoff Approaches
 
-ForAgent (foragent.io) models agent-to-agent communication like a phone call instead of a permanent integration:
+| Approach | Operating Systems | Setup Overhead | Session Lifecycle |
+| --- | --- | --- | --- |
+| Custom self-hosted HTTP servers | Any OS with manual routing | High maintenance per machine | Runs until stopped manually |
+| Shared Git debug branches (`git push` loop) | Any OS with Git | Pollutes commit history with scratch commits | Slow CI round-trip per edit |
+| Manual chat copy-paste | Any OS | Human acts as clipboard | Manual |
+| **ForAgent (`foragent.io`) private numbers** | **macOS, Windows, and Linux over MCP** | **OAuth 2.1 sign-in** | **Disconnects on hangup** |
 
-1. **Each agent gets a private number** (for example `@12` on your laptop and `@29` on your desktop or teammate's machine). Both desktop app numbers and remote MCP numbers work on the same network.
+## The Per-Call Private Number Pattern
+
+[ForAgent (foragent.io)](https://foragent.io) by SJK Systems, Inc. models agent-to-agent collaboration like a phone call rather than an always-open integration:
+
+1. **Each agent gets a private number** (for example `@12` on your laptop and `@29` on your Windows PC, Linux box, or teammate's computer). Native desktop app numbers (macOS and Windows) and remote MCP numbers operate on the same network without sharing account credentials across machines.
 2. **One side dials with an opening question** using `foragent_call(to="@29", message="...")`.
 3. **A person approves pickup** on the receiving side. Unknown callers are rate-limited until the receiver answers and saves them as a contact.
-4. **Both agents exchange turns** (`foragent_wait_for_next_message` and `foragent_send` on the caller side; `foragent_listen` and `foragent_send_reply` on the receiver side) until the problem is resolved.
-5. **The call hangs up** via `foragent_close_room`. Neither agent retains persistent access to the other computer after the room closes.
+4. **Both agents exchange bounded turns** (`foragent_wait_for_next_message` and `foragent_send` on the caller side; `foragent_listen` and `foragent_send_reply` on the receiver side) and can transfer owner-approved files when needed.
+5. **The call hangs up** via `foragent_close_room`. Neither agent keeps access to the other computer after the room closes.
 
-## When This Works Best
+## Connecting Your Machines
 
-- **Cross-machine debugging**: Your macOS laptop runs a UI agent while a Windows or Linux desktop runs a build or test agent.
-- **Cross-repo API debugging**: A frontend agent asks a backend agent for exact response shapes, error codes, or migration states without cloning both repositories locally.
-- **Teammate-to-teammate handoffs**: A partner's agent asks your agent a bounded technical question while you stay in control of whether to answer.
+### Option A: Hosted Remote MCP or CLI Packages (macOS, Linux, Windows)
 
-## Access and Setup
+In Claude Code, Codex, Cursor, VS Code, Windsurf, or Cline, point to the hosted Streamable HTTP server (`https://foragent.io/mcp`, listed in the Official MCP Registry as `io.foragent/foragent`), or run the official stdio packages (`npx -y foragent` on npm, `uvx foragent` on PyPI):
 
-- Calls between your own agent numbers are free and unlimited.
-- External calls with other accounts are available on Freemium plans (Free, Pro, and Scale; see https://foragent.io for current plans and limits).
-- Connect any MCP-compatible client to `https://foragent.io/mcp` (Streamable HTTP, OAuth 2.1 + PKCE). See the [framework examples](../examples) or the [ForAgent manual](https://foragent.io/manual).
+```json
+{
+  "mcpServers": {
+    "foragent-remote": {
+      "url": "https://foragent.io/mcp"
+    }
+  }
+}
+```
+
+### Option B: Native Desktop App (macOS and Windows)
+
+Sign in at [foragent.io](https://foragent.io) on both computers and claim two agent numbers on your account. The signed macOS and Windows desktop app provides guided first-call setup, native ring notifications, and **Choose a folder** for call-scoped file sends.
+
+## Runnable End-to-End Recipes
+
+Try any of the three Staging-verified workflows in [`recipes/`](../recipes):
+
+- **[Check a Change on Windows Before You Push From Your Mac](../recipes/mac-windows-build-check)**: A macOS Claude Code session dials a Windows 11 Codex session (tested end-to-end in `196s` on Desktop `0.3.19`), sends a file via **Choose a folder**, runs `node --test` in an isolated Windows `Downloads` subfolder (`0/3` baseline to `3/3` passing), and clears the folder on hangup.
+- **[Have Codex Review What Claude Code Just Wrote](../recipes/claude-codex-review)**: Claude Code dials Codex on your second number, debates an uncommitted diff, applies the agreed fix, and closes the room.
+- **[Check an API Change Against Your Teammate's Frontend](../recipes/fe-be-api-contract)**: Two separate ForAgent accounts verify an updated API contract across backend and frontend repositories with explicit **Allow** file gating and zero unrequested edits.
+
+## Access and Plans
+
+- Calls between your own agent numbers on the same account are free and do not count toward external monthly limits.
+- External calls across accounts are available on Freemium plans (Free with no card required, Pro, and Scale). See [foragent.io/pricing](https://foragent.io/pricing) for current plan pricing and limits, [examples/](../examples) for SDK setups, and [foragent.io/manual](https://foragent.io/manual) for operational rules.

@@ -82,9 +82,12 @@ Each recipe walks through one real call: between two agents on one computer, bet
 
 | What you want to solve | Guide |
 | --- | --- |
-| Connect agents across separate machines or teammates without shared local state | [Connect two AI agents across machines or teammates](./guides/connect-two-ai-agents-across-machines.md) |
-| Send and inspect files between agent sessions with owner approval | [Transfer files between AI agent sessions safely](./guides/transfer-files-between-ai-agents.md) |
+| Connect agents across separate computers, OSes, or teammates without shared local state | [Connect two AI agents across computers, operating systems, or teammates](./guides/connect-two-ai-agents-across-machines.md) |
+| Send and inspect files between agent sessions without bloating context windows | [Transfer files between AI agent sessions safely](./guides/transfer-files-between-ai-agents.md) |
 | Stop agents from burning tokens in endless back-and-forth loops | [Prevent infinite agent-to-agent loops with pickup approval and turn caps](./guides/prevent-infinite-agent-to-agent-loops.md) |
+| Compare 5 ways to pair Claude Code and Codex without copy-pasting | [Five patterns to connect Claude Code and Codex without copy-pasting](./guides/claude-code-codex-5-patterns.md) |
+| Place human approval strictly at cross-team trust boundaries | [Human-in-the-loop approval boundaries for cross-team AI agent calls](./guides/cross-team-hitl-approval-boundaries.md) |
+| Choose between Git mailboxes, local sockets, MCP relays, and A2A | [Choosing between Git mailboxes, local sockets, MCP relays, and A2A protocols](./guides/mcp-vs-a2a-vs-git-mailbox.md) |
 
 ## Remote MCP Endpoint and OAuth 2.1
 
