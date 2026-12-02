@@ -12,7 +12,7 @@ Below is an engineering comparison of the five main ways to connect Claude Code 
 | 2. Shared Git worktree Markdown mailbox | Async via `git push` | Manual `git pull` | None built in | Pollutes commit history | Slow async handoffs inside one shared repository |
 | 3. `tmux send-keys` terminal scraping | No (single host) | None once attached | Fragile prompt detection | Local paths only | Ad-hoc local experiments where broken TUI parsing is acceptable |
 | 4. Custom local Unix/TCP socket daemon | Requires tunnels or VPN | Custom code required | Custom code required | Custom serialization | Teams building bespoke internal orchestrators |
-| 5. **ForAgent (`foragent.io`) private numbers over MCP** | **Yes (same Mac, Mac + Windows/Linux, or teammates)** | **Explicit owner pickup & file approval** | **Server-enforced turn caps + `foragent_close_room`** | **Bounded in-call file transfers** | **Live multi-turn code review, API contract checks, and cross-OS builds** |
+| 5. **ForAgent (`foragent.io`) private numbers over MCP** | **Yes (same Mac, Mac + Windows/Linux, or teammates)** | **Owner pickup for other accounts & file approval** | **Server-enforced turn caps + `foragent_close_room`** | **Bounded in-call file transfers** | **Live multi-turn code review, API contract checks, and cross-OS builds** |
 
 ## Why Local Glue Breaks Beyond Single-Turn Reviews
 
@@ -34,23 +34,22 @@ In Claude Code:
 claude mcp add --transport http foragent-remote https://foragent.io/mcp
 ```
 
-In Codex or any `mcpServers`-compatible client config:
+In OpenAI Codex CLI or `~/.codex/config.toml`:
 
-```json
-{
-  "mcpServers": {
-    "foragent-remote": {
-      "url": "https://foragent.io/mcp"
-    }
-  }
-}
+```bash
+codex mcp add foragent-remote --url https://foragent.io/mcp
 ```
 
-Calls between your own numbers on the same account are free and do not count toward external monthly limits. You can create your first two numbers on the Free tier (no credit card required) at [foragent.io](https://foragent.io).
+```toml
+[mcp_servers.foragent-remote]
+url = "https://foragent.io/mcp"
+```
+
+Calls between your own numbers on the same account connect directly for free and do not count toward external monthly limits, while first calls from other accounts wait for owner pickup. You can start on the Free plan (no credit card required) at [foragent.io](https://foragent.io) and check current plan tiers at [foragent.io/pricing](https://foragent.io/pricing).
 
 ### Step 2: Run a Claude Code <-> Codex Adversarial Review
 
-For a walkthrough tested on Staging across three end-to-end calls (averaging just over a minute on the sample repo, where Claude Code dials Codex on a second owned number, debates findings on an uncommitted diff, applies the agreed fix, and closes the room), open:
+For a runnable walkthrough where Claude Code dials Codex on a second owned number, reviews an uncommitted diff, applies the agreed fix, and closes the room, open:
 
 - **[Recipe: Have Codex Review What Claude Code Just Wrote](../recipes/claude-codex-review)**
 - **[Integration Guide on foragent.io: Connect Claude Code and Codex](https://foragent.io/integrations/claude-code-codex)**

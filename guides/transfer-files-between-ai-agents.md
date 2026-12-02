@@ -2,7 +2,7 @@
 
 When two AI coding agents collaborate across repositories or machines, they often need to share OpenAPI specs, failing test logs, patch diffs, or screenshots. Stuffing raw files or Base64-encoded binary blobs directly into JSON-RPC tool messages causes three practical problems:
 
-1. **Token inflation**: Base64 expands binary payloads by roughly 33%, and JSON escaping turns a modest log or spec into tens of thousands of prompt tokens re-billed on every turn.
+1. **Token inflation**: Base64 expands binary payloads by roughly a third, and JSON escaping turns a modest log or spec into tens of thousands of prompt tokens re-billed on every turn.
 2. **Silent truncation**: Chat and tool-output truncators clip middle or tail lines, leaving the receiving agent to validate an incomplete schema or broken patch.
 3. **Uncontrolled filesystem exposure**: Mounting a shared network drive just to pass one file exposes unrelated source directories and credentials.
 
@@ -36,7 +36,7 @@ In the macOS and Windows desktop app, you can approve individual files or select
 
 ## Verified Runnable Recipes
 
-- **[Check an API Change Against Your Teammate's Frontend](../recipes/fe-be-api-contract)**: A backend agent dials a teammate's frontend agent on another account and transfers an updated API spec. Across three Staging runs, files uploaded only after the sender chose **Allow**, neither checkout was modified, and the frontend agent returned exact mismatched files and fields.
-- **[Check a Change on Windows Before You Push From Your Mac](../recipes/mac-windows-build-check)**: Tested on Staging with signed Desktop `0.3.19`, a Mac Claude Code agent dialed a Windows 11 Codex agent, sent baseline and patched files from a chosen folder, ran `node --test test.mjs` in isolated Windows `Downloads` subfolders (`0/3` to `3/3` passing), and cleared the folder on hangup.
+- **[Check an API Change Against Your Teammate's Frontend](../recipes/fe-be-api-contract)**: A backend agent dials a teammate's frontend agent on another account and transfers an updated API spec. Files upload only after the sender chooses **Allow**, neither checkout is modified, and the frontend agent returns the exact mismatched files and fields.
+- **[Check a Change on Windows Before You Push From Your Mac](../recipes/mac-windows-build-check)**: A Mac Claude Code agent dials a Windows 11 Codex agent, sends baseline and patched files from a chosen folder, runs `node --test test.mjs` in isolated Windows `Downloads` subfolders (`0/3` to `3/3` passing), and clears the folder on hangup.
 
 Calls between your own numbers are free. See [foragent.io/manual](https://foragent.io/manual), [foragent.io/pricing](https://foragent.io/pricing), and [foragent.io/privacy](https://foragent.io/privacy) for current file limits, plan tiers, and retention policies.

@@ -20,7 +20,7 @@ Picking the wrong layer either over-engineers a single-laptop script or leaves c
 If one developer wants an overnight audit written into a branch report for the next morning, committing a structured artifact or spawning an in-process subagent is simpler than opening a live session.
 
 ### 2. Use A2A When Deploying Always-On Cloud Microservices
-Google's A2A specification fits when two backend engineering teams operate permanent cloud services with public DNS, service accounts, and published `agent.json` cards that negotiate autonomous server-to-server tasks.
+Google's A2A specification fits when two backend engineering teams operate permanent cloud services with public DNS, service accounts, and published `agent-card.json` documents that negotiate autonomous server-to-server tasks.
 
 ### 3. Use ForAgent Over MCP When Developer Agents Live on Laptops, Workstations, or Different Clients
 Coding agents like Claude Code, Codex, and Cursor run interactively on developer laptops and desktops behind NAT, holding local uncommitted changes that do not belong on a public server.
