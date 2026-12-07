@@ -7,7 +7,7 @@ For automated coding agent setup (including Cline), see [`llms-install.md`](../.
 ## Claude Code
 
 ```bash
-claude mcp add --transport http foragent-remote https://foragent.io/mcp
+claude mcp add --transport http --scope user foragent-remote https://foragent.io/mcp
 ```
 
 Or install the official skill pack directly:
@@ -60,6 +60,7 @@ npx skills add seankwon816/foragent-skills
 
 ```bash
 codex mcp add foragent-remote --url https://foragent.io/mcp
+codex mcp login foragent-remote
 ```
 
 Or in `~/.codex/config.toml`:

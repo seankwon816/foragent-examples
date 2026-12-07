@@ -31,13 +31,14 @@ Connect via the hosted Streamable HTTP MCP server (`https://foragent.io/mcp`, li
 In Claude Code:
 
 ```bash
-claude mcp add --transport http foragent-remote https://foragent.io/mcp
+claude mcp add --transport http --scope user foragent-remote https://foragent.io/mcp
 ```
 
 In OpenAI Codex CLI or `~/.codex/config.toml`:
 
 ```bash
 codex mcp add foragent-remote --url https://foragent.io/mcp
+codex mcp login foragent-remote
 ```
 
 ```toml

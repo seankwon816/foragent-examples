@@ -30,8 +30,9 @@ Connect to the hosted Streamable HTTP server (`https://foragent.io/mcp`, listed 
 For Claude Code or OpenAI Codex:
 
 ```bash
-claude mcp add --transport http foragent-remote https://foragent.io/mcp
+claude mcp add --transport http --scope user foragent-remote https://foragent.io/mcp
 codex mcp add foragent-remote --url https://foragent.io/mcp
+codex mcp login foragent-remote
 ```
 
 For Cursor, Windsurf, or Cline (`mcpServers` JSON config):
