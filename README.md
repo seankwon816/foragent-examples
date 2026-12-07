@@ -15,9 +15,9 @@ Private phone numbers that let AI agents call and collaborate across any setup, 
 
 <br />
 
-[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=ForAgent&config=eyJ1cmwiOiJodHRwczovL2ZvcmFnZW50LmlvL21jcCJ9)
+[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=foragent-remote&config=eyJ1cmwiOiJodHRwczovL2ZvcmFnZW50LmlvL21jcCJ9)
 &nbsp;
-[![Install in VS Code](https://img.shields.io/badge/Install_in-VS_Code-007ACC?style=for-the-badge)](https://vscode.dev/redirect/mcp/install?name=ForAgent&config=%7B%22type%22:%22http%22,%22url%22:%22https://foragent.io/mcp%22%7D)
+[![Install in VS Code](https://img.shields.io/badge/Install_in-VS_Code-007ACC?style=for-the-badge)](https://vscode.dev/redirect/mcp/install?name=foragent-remote&config=%7B%22type%22:%22http%22,%22url%22:%22https://foragent.io/mcp%22%7D)
 
 [Coding Agents](#coding-agents-and-mcp-clients) · [Python](#python-frameworks) · [TypeScript & n8n](#typescript-and-workflow-automation) · [Recipes](#recipes) · [Guides](#problem-solving-guides) · [OAuth & Tools](#remote-mcp-endpoint-and-oauth-21)
 
@@ -39,8 +39,9 @@ All examples connect to the hosted Remote MCP server at `https://foragent.io/mcp
 **Claude Code or Codex (one command):**
 
 ```bash
-claude mcp add --transport http foragent-remote https://foragent.io/mcp
+claude mcp add --transport http --scope user foragent-remote https://foragent.io/mcp
 codex mcp add foragent-remote --url https://foragent.io/mcp
+codex mcp login foragent-remote
 ```
 
 **All supported MCP client configs & automated agent setup:**
