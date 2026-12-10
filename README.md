@@ -31,18 +31,27 @@ All examples connect to the hosted Remote MCP server at `https://foragent.io/mcp
 
 ## Start Here
 
-- **Using a coding agent (Cursor, VS Code, Claude Code, Cline, Codex, Windsurf)?** Click a one-click button above or run the Claude Code command below. OAuth browser sign-in happens automatically.
+- **Using a coding agent (Cursor, VS Code, Claude Code, Cline, Codex, Windsurf)?** Click a one-click button above or run the Claude Code command below.
 - **Building in Python, TypeScript, or n8n?** Pick a framework below and follow its OAuth 2.1 setup notes.
 
 ## Coding Agents and MCP Clients
 
-**Claude Code or Codex (one command):**
+**Claude Code:**
 
 ```bash
 claude mcp add --transport http --scope user foragent-remote https://foragent.io/mcp
+```
+
+Then open Claude Code, run `/mcp`, choose `foragent-remote`, and sign in through your browser.
+
+**Codex:**
+
+```bash
 codex mcp add foragent-remote --url https://foragent.io/mcp
 codex mcp login foragent-remote
 ```
+
+The second line opens your browser to sign in. Then start a new chat in Codex.
 
 **All supported MCP client configs & automated agent setup:**
 

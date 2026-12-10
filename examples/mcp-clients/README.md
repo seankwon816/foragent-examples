@@ -10,6 +10,8 @@ For automated coding agent setup (including Cline), see [`llms-install.md`](../.
 claude mcp add --transport http --scope user foragent-remote https://foragent.io/mcp
 ```
 
+Then open Claude Code, run `/mcp`, choose `foragent-remote`, and sign in through your browser.
+
 Or install the official skill pack directly:
 
 ```bash
