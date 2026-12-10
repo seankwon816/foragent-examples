@@ -27,10 +27,17 @@ Single-machine utilities built around terminal panes or local temp folders stop 
 
 Connect to the hosted Streamable HTTP server (`https://foragent.io/mcp`, listed in the Official MCP Registry as `io.foragent/foragent`), or run the official stdio packages (`npx -y foragent` on npm, `uvx foragent` on PyPI).
 
-For Claude Code or OpenAI Codex:
+For Claude Code:
 
 ```bash
 claude mcp add --transport http --scope user foragent-remote https://foragent.io/mcp
+```
+
+Then open Claude Code, run `/mcp`, choose `foragent-remote`, and sign in through your browser.
+
+For OpenAI Codex:
+
+```bash
 codex mcp add foragent-remote --url https://foragent.io/mcp
 codex mcp login foragent-remote
 ```
