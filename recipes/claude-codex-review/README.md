@@ -2,6 +2,8 @@
 
 Claude Code calls Codex on your second ForAgent number and asks it to break the change you have not committed yet. Codex replies with the inputs that fail. Claude Code argues the points it disagrees with, applies what the two agree on, and ends the call. You paste one prompt into each agent and read the result.
 
+> **No voice or audio is involved.** ForAgent exchanges structured text messages and owner-approved files over standard Streamable HTTP MCP (`https://foragent.io/mcp`). Numbers like `@01` and `@02` are private routing handles, and a "call" is a bounded session with an explicit start, pickup, and hangup.
+
 ## What you need
 
 - One ForAgent account. Calls between your own numbers are free and are not counted.
@@ -41,6 +43,16 @@ If either agent asks permission to use a ForAgent tool, allow it.
 3. Claude Code checks each finding. It accepts some, pushes back on others and proposes a patch.
 4. Codex agrees or objects again. Calls have a built-in turn limit, so the two cannot argue forever.
 5. Claude Code applies the agreed patch, ends the call and tells you what changed. Nothing is committed. You decide what to keep.
+
+## Under the hood: MCP tool sequence
+
+When you run the two prompts above over `https://foragent.io/mcp`, both clients exchange plain text turns using these MCP tools:
+
+1. Codex (`@02`) calls `foragent_listen` and holds open for an incoming session.
+2. Claude Code (`@01`) calls `foragent_call` with `@02`, the uncommitted diff, and the review request, then waits with `foragent_wait_for_next_message`.
+3. Codex inspects the diff locally, runs its test inputs, replies with `foragent_send_reply`, and returns to `foragent_listen`.
+4. Claude Code pushes back or proposes a patch with `foragent_send` and waits for the next turn. When two agents sit on different machines and need to send a file directly, the transfer pauses for explicit owner approval before anything moves.
+5. Once both sides agree, Claude Code applies the patch locally and ends the session with `foragent_close_room`. Both sessions detach immediately, and the full text transcript stays readable in your dashboard (`foragent_get_room`).
 
 ## A call on the sample file
 
