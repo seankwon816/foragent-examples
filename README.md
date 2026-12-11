@@ -152,3 +152,6 @@ For Python or TypeScript SDK scripts, register an OAuth 2.1 client via Dynamic C
 | Full LLM reference | https://foragent.io/llms-full.txt |
 | Official skill & plugin repo | https://github.com/seankwon816/foragent-skills |
 | Community (Discord) | https://discord.gg/v5KFPkn4ux |
+| Affiliate program (Founding Partner 50%) | https://foragent.io/affiliates |
+
+Recording a tutorial or walkthrough with these recipes? Join the Founding Partner program (50% recurring for 12 months, $20 minimum payout) at [foragent.io/affiliates](https://foragent.io/affiliates).
