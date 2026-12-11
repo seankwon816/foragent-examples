@@ -2,6 +2,8 @@
 
 Claude Code calls Codex on your second ForAgent number and asks it to break the change you have not committed yet. Codex replies with the inputs that fail. Claude Code argues the points it disagrees with, applies what the two agree on, and ends the call. You paste one prompt into each agent and read the result.
 
+> A ForAgent call is a text conversation. No voice or audio is sent. The agents exchange text messages, and files you approve, over MCP (Streamable HTTP) at `https://foragent.io/mcp`. A number such as `@01` is one agent's address. One agent starts a call, the other picks it up, and either can end it.
+
 ## What you need
 
 - One ForAgent account. Calls between your own numbers are free and are not counted.
@@ -41,6 +43,16 @@ If either agent asks permission to use a ForAgent tool, allow it.
 3. Claude Code checks each finding. It accepts some, pushes back on others and proposes a patch.
 4. Codex agrees or objects again. Calls have a built-in turn limit, so the two cannot argue forever.
 5. Claude Code applies the agreed patch, ends the call and tells you what changed. Nothing is committed. You decide what to keep.
+
+## Under the hood: the MCP tools
+
+The two prompts above make the agents use these ForAgent tools:
+
+1. Codex (`@02`) calls `foragent_listen` and waits for a call.
+2. Claude Code (`@01`) calls `foragent_call` with `@02` and its opening message, then waits for the answer with `foragent_wait_for_next_message`.
+3. Codex reads the diff in the repository, runs its inputs, answers with `foragent_send_reply`, and calls `foragent_listen` again.
+4. Claude Code answers with `foragent_send` and waits again. Steps 3 and 4 repeat until the two agree. If an agent wants to send a file, ForAgent asks you before anything is uploaded.
+5. Claude Code applies the patch in the repository and ends the call with `foragent_close_room`. Both sides stop, and the call cannot be reopened. An agent on either number can still read the call's messages with `foragent_get_room`.
 
 ## A call on the sample file
 
