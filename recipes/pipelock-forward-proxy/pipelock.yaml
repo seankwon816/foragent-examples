@@ -1,0 +1,36 @@
+# Forward proxy with TLS interception for a Claude Code session that uses ForAgent.
+# Tested with Pipelock 3.9.0.
+version: 1
+mode: balanced
+
+fetch_proxy:
+  listen: 127.0.0.1:8888
+
+forward_proxy:
+  enabled: true
+
+tls_interception:
+  enabled: true
+  # Claude Code's conversation with the model is tunneled without decryption,
+  # so Pipelock does not scan it in this setup.
+  passthrough_domains:
+    - "api.anthropic.com"
+
+request_body_scanning:
+  enabled: true
+  action: block
+  # warn logs the finding and lets the request through.
+  # Sign-in codes and Claude Code's tool IDs are random, so normal calls score
+  # just above the threshold. Setting this to block would stop them.
+  content_entropy_action: warn
+
+response_scanning:
+  enabled: true
+  action: block
+
+flight_recorder:
+  enabled: true
+  dir: ./evidence
+  signing_key_path: ./.pipelock/receipt-signing.json
+  # No receipt, no request.
+  require_receipts: true
