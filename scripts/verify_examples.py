@@ -1,0 +1,694 @@
+#!/usr/bin/env python3
+"""Verify ForAgent examples and recipes without secrets or live service calls.
+
+Checks:
+1. Python syntax and import structure across all examples and recipes.
+2. JSON and YAML syntax (including n8n workflow structure and OpenAPI spec).
+3. Markdown relative links and local heading anchors across all docs.
+4. Official ForAgent service URLs (https://foragent.io / https://foragent.io/mcp).
+5. Mocked Python example execution with hard outbound socket blocking (0 live calls).
+6. Negative mutation self-test proving broken files fail loudly (--self-test).
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import asyncio
+import importlib.util
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import types
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+import base64
+
+import yaml
+
+
+OFFICIAL_MCP_URL = "https://foragent.io/mcp"
+OFFICIAL_HOST = "foragent.io"
+EXPECTED_EXAMPLES = [
+    "claude-agent-sdk",
+    "crewai",
+    "langgraph",
+    "mastra",
+    "mcp-clients",
+    "n8n",
+    "openai-agents-sdk",
+    "pydantic-ai",
+    "vercel-ai-sdk",
+]
+EXPECTED_RECIPES = [
+    "claude-codex-review",
+    "fe-be-api-contract",
+    "mac-windows-build-check",
+]
+FRAMEWORK_CODE_EXAMPLES = [
+    "examples/claude-agent-sdk/index.ts",
+    "examples/crewai/main.py",
+    "examples/langgraph/main.py",
+    "examples/mastra/index.ts",
+    "examples/n8n/workflow.json",
+    "examples/openai-agents-sdk/main.py",
+    "examples/pydantic-ai/main.py",
+    "examples/vercel-ai-sdk/index.ts",
+]
+
+PYTHON_DEPENDENCY_SPECS: dict[str, list[str]] = {
+    "crewai": ["crewai", "mcp>=1.0"],
+    "langgraph": ["langchain-mcp-adapters", "langgraph", "langchain[openai]", "mcp"],
+    "openai-agents-sdk": ["openai-agents"],
+    "pydantic-ai": ["pydantic-ai>=2.0.0"],
+}
+
+
+class NetworkBlockedError(RuntimeError):
+    """Raised if any test or example attempts a real outbound network connection."""
+
+
+def iter_repo_files(root: Path) -> list[Path]:
+    files: list[Path] = []
+    for p in sorted(root.rglob("*")):
+        if not p.is_file():
+            continue
+        if any(part in {".git", "node_modules", ".venv", "__pycache__"} for part in p.parts):
+            continue
+        files.append(p)
+    return files
+
+
+def check_layout(root: Path, errors: list[str]) -> None:
+    for ex in EXPECTED_EXAMPLES:
+        if not (root / "examples" / ex).is_dir():
+            errors.append(f"Missing expected example directory: examples/{ex}")
+    for rec in EXPECTED_RECIPES:
+        if not (root / "recipes" / rec).is_dir():
+            errors.append(f"Missing expected recipe directory: recipes/{rec}")
+
+
+def check_python_syntax_and_imports(root: Path, errors: list[str]) -> None:
+    py_files = [
+        p
+        for p in iter_repo_files(root)
+        if p.suffix == ".py" and not p.relative_to(root).parts[0] == "scripts"
+    ]
+    if not py_files:
+        errors.append("No Python example or recipe files found")
+        return
+
+    for path in py_files:
+        rel = path.relative_to(root).as_posix()
+        source = path.read_text(encoding="utf-8")
+        try:
+            tree = ast.parse(source, filename=rel)
+            compile(tree, rel, "exec")
+        except SyntaxError as exc:
+            errors.append(f"Python syntax error in {rel}:{exc.lineno}: {exc.msg}")
+            continue
+
+        if rel.startswith("examples/"):
+            imports = [
+                node
+                for node in ast.walk(tree)
+                if isinstance(node, (ast.Import, ast.ImportFrom))
+            ]
+            if not imports:
+                errors.append(f"Expected imports in Python example {rel}, found none")
+            if OFFICIAL_MCP_URL not in source:
+                errors.append(f"Python example {rel} must reference {OFFICIAL_MCP_URL}")
+
+
+def check_json_and_yaml(root: Path, errors: list[str]) -> None:
+    files = iter_repo_files(root)
+    json_files = [p for p in files if p.suffix == ".json"]
+    yaml_files = [p for p in files if p.suffix in {".yaml", ".yml"}]
+
+    if not json_files:
+        errors.append("No JSON files found")
+    if not yaml_files:
+        errors.append("No YAML files found")
+
+    for path in json_files:
+        rel = path.relative_to(root).as_posix()
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            errors.append(f"Invalid JSON in {rel}:{exc.lineno}: {exc.msg}")
+            continue
+
+        if rel == "examples/n8n/workflow.json":
+            if not isinstance(data, dict):
+                errors.append(f"{rel}: root must be a JSON object")
+                continue
+            nodes = data.get("nodes")
+            connections = data.get("connections")
+            if not isinstance(nodes, list) or not nodes:
+                errors.append(f"{rel}: 'nodes' must be a non-empty array")
+                continue
+            if not isinstance(connections, dict) or not connections:
+                errors.append(f"{rel}: 'connections' must be a non-empty object")
+            mcp_nodes = [
+                n
+                for n in nodes
+                if isinstance(n, dict)
+                and n.get("type") == "@n8n/n8n-nodes-langchain.mcpClientTool"
+            ]
+            if not mcp_nodes:
+                errors.append(f"{rel}: missing @n8n/n8n-nodes-langchain.mcpClientTool node")
+            else:
+                params = mcp_nodes[0].get("parameters", {})
+                if params.get("endpointUrl") != OFFICIAL_MCP_URL:
+                    errors.append(
+                        f"{rel}: MCP node endpointUrl must be {OFFICIAL_MCP_URL}, "
+                        f"got {params.get('endpointUrl')!r}"
+                    )
+                if params.get("serverTransport") != "httpStreamable":
+                    errors.append(
+                        f"{rel}: MCP node serverTransport must be 'httpStreamable', "
+                        f"got {params.get('serverTransport')!r}"
+                    )
+
+    for path in yaml_files:
+        rel = path.relative_to(root).as_posix()
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except yaml.YAMLError as exc:
+            errors.append(f"Invalid YAML in {rel}: {exc}")
+            continue
+
+        if rel == "recipes/fe-be-api-contract/backend/checkout-api.yaml":
+            if not isinstance(data, dict):
+                errors.append(f"{rel}: OpenAPI document must be a mapping")
+                continue
+            for required_key in ("openapi", "info", "paths", "components"):
+                if required_key not in data:
+                    errors.append(f"{rel}: OpenAPI missing required key {required_key!r}")
+
+    # Also validate fenced JSON code blocks in MCP client setup docs.
+    fenced_json_re = re.compile(r"```json\s*\n([\s\S]*?)```")
+    for rel_md in ("examples/mcp-clients/README.md", "llms-install.md"):
+        md_path = root / rel_md
+        if not md_path.exists():
+            continue
+        text = md_path.read_text(encoding="utf-8")
+        for idx, match in enumerate(fenced_json_re.finditer(text), start=1):
+            block = match.group(1)
+            try:
+                json.loads(block)
+            except json.JSONDecodeError as exc:
+                errors.append(
+                    f"Invalid fenced JSON block #{idx} in {rel_md}: {exc.msg}"
+                )
+
+
+def github_heading_slugs(md_text: str) -> set[str]:
+    slugs: set[str] = set()
+    counts: dict[str, int] = {}
+    in_code = False
+    for line in md_text.splitlines():
+        if line.strip().startswith("```"):
+            in_code = not in_code
+            continue
+        if in_code:
+            continue
+        match = re.match(r"^#{1,6}\s+(.+?)\s*#*$", line)
+        if not match:
+            continue
+        heading = match.group(1)
+        heading = re.sub(r"`([^`]*)`", r"\1", heading)
+        heading = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", heading)
+        slug = heading.strip().lower()
+        slug = re.sub(r"[^\w\s-]", "", slug)
+        slug = re.sub(r"\s+", "-", slug)
+        count = counts.get(slug, 0)
+        counts[slug] = count + 1
+        slugs.add(slug if count == 0 else f"{slug}-{count}")
+    return slugs
+
+
+def check_markdown_links(root: Path, errors: list[str]) -> None:
+    link_re = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+    md_files = [p for p in iter_repo_files(root) if p.suffix == ".md"]
+    slug_cache: dict[Path, set[str]] = {}
+
+    def get_slugs(path: Path) -> set[str]:
+        if path not in slug_cache:
+            slug_cache[path] = github_heading_slugs(path.read_text(encoding="utf-8"))
+        return slug_cache[path]
+
+    root_resolved = root.resolve()
+    for md_path in md_files:
+        rel = md_path.relative_to(root).as_posix()
+        text = md_path.read_text(encoding="utf-8")
+        cleaned = re.sub(r"```[\s\S]*?```", "", text)
+        for match in link_re.finditer(cleaned):
+            raw_target = match.group(1).strip()
+            if not raw_target:
+                continue
+            target = raw_target.split()[0].strip("<>")
+            if target.startswith(("http://", "https://", "mailto:")):
+                continue
+
+            if target.startswith("#"):
+                anchor = target[1:]
+                if anchor and anchor not in get_slugs(md_path):
+                    errors.append(f"Broken heading anchor {target!r} in {rel}")
+                continue
+
+            path_part, _, anchor = target.partition("#")
+            resolved = (md_path.parent / path_part).resolve()
+            try:
+                resolved.relative_to(root_resolved)
+            except ValueError:
+                errors.append(f"Relative link escapes repo root in {rel}: {target!r}")
+                continue
+
+            if not resolved.exists():
+                errors.append(f"Broken relative link in {rel}: {target!r}")
+                continue
+
+            if anchor:
+                anchor_target = resolved / "README.md" if resolved.is_dir() else resolved
+                if anchor_target.is_file() and anchor_target.suffix == ".md":
+                    if anchor not in get_slugs(anchor_target):
+                        errors.append(
+                            f"Broken relative anchor in {rel}: {target!r}"
+                        )
+
+
+def check_official_service_urls(root: Path, errors: list[str]) -> None:
+    url_re = re.compile(r'https?://[^\s"\'<>`)\]]+')
+    text_exts = {".py", ".ts", ".js", ".mjs", ".json", ".yaml", ".yml", ".md"}
+
+    for rel in FRAMEWORK_CODE_EXAMPLES:
+        p = root / rel
+        if not p.exists():
+            errors.append(f"Missing framework example file: {rel}")
+            continue
+        if OFFICIAL_MCP_URL not in p.read_text(encoding="utf-8"):
+            errors.append(f"Framework example {rel} must target {OFFICIAL_MCP_URL}")
+
+    for path in iter_repo_files(root):
+        if path.suffix not in text_exts:
+            continue
+        rel = path.relative_to(root).as_posix()
+        if rel.startswith("scripts/"):
+            continue
+        content = path.read_text(encoding="utf-8", errors="replace")
+        for raw_url in url_re.findall(content):
+            url = raw_url.rstrip(".,;:")
+            if "foragent" not in url.lower():
+                continue
+            parsed = urlparse(url)
+            host = (parsed.hostname or "").lower()
+
+            if host == OFFICIAL_HOST:
+                if parsed.scheme != "https":
+                    errors.append(f"Non-HTTPS ForAgent URL in {rel}: {url}")
+                continue
+
+            # Allow official GitHub repos, shields badges, and IDE install deeplinks targeting foragent.io/mcp.
+            if host == "github.com" and parsed.path.lower().startswith("/seankwon816/foragent-"):
+                continue
+            if host == "img.shields.io":
+                continue
+            if host == "cursor.com" and parsed.path == "/install-mcp":
+                qs = parse_qs(parsed.query)
+                raw_cfg = (qs.get("config") or [""])[0]
+                try:
+                    padded = raw_cfg + "=" * (-len(raw_cfg) % 4)
+                    decoded = json.loads(base64.b64decode(padded).decode("utf-8"))
+                    if decoded.get("url") == OFFICIAL_MCP_URL:
+                        continue
+                except Exception:
+                    pass
+            if host == "vscode.dev" and parsed.path == "/redirect/mcp/install":
+                qs = parse_qs(parsed.query)
+                raw_cfg = (qs.get("config") or [""])[0]
+                try:
+                    decoded = json.loads(unquote(raw_cfg))
+                    if decoded.get("url") == OFFICIAL_MCP_URL:
+                        continue
+                except Exception:
+                    pass
+
+            errors.append(f"Unofficial ForAgent service URL in {rel}: {url}")
+
+
+def run_mocked_python_examples(root: Path, errors: list[str]) -> None:
+    """Execute every Python example with mocked SDKs and hard socket blocking."""
+    network_attempts: list[str] = []
+    captured_urls: dict[str, list[str]] = {}
+
+    orig_connect = socket.socket.connect
+    orig_create_conn = socket.create_connection
+
+    def blocked_connect(self, address):
+        network_attempts.append(f"socket.connect({address!r})")
+        raise NetworkBlockedError(f"Real network call blocked: {address!r}")
+
+    def blocked_create_connection(address, *args, **kwargs):
+        network_attempts.append(f"socket.create_connection({address!r})")
+        raise NetworkBlockedError(f"Real network call blocked: {address!r}")
+
+    socket.socket.connect = blocked_connect  # type: ignore[assignment]
+    socket.create_connection = blocked_create_connection  # type: ignore[assignment]
+
+    fake_modules: dict[str, types.ModuleType] = {}
+
+    def register_module(name: str, attrs: dict[str, object]) -> types.ModuleType:
+        mod = types.ModuleType(name)
+        for k, v in attrs.items():
+            setattr(mod, k, v)
+        fake_modules[name] = mod
+        return mod
+
+    # Mock CrewAI
+    class MockMCPServerHTTP:
+        def __init__(self, *, url, headers=None, streamable=False, **kwargs):
+            captured_urls.setdefault("crewai", []).append(url)
+            if not streamable:
+                raise AssertionError("CrewAI MCPServerHTTP must set streamable=True")
+            if not headers or not str(headers.get("Authorization", "")).startswith("Bearer "):
+                raise AssertionError("CrewAI MCPServerHTTP missing Bearer Authorization header")
+
+    class MockCrewAgent:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+    class MockTask:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+    class MockCrew:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+        def kickoff(self):
+            return "mock-crewai-ok"
+
+    register_module("crewai", {"Agent": MockCrewAgent, "Crew": MockCrew, "Task": MockTask})
+    register_module("crewai.mcp", {"MCPServerHTTP": MockMCPServerHTTP})
+    register_module(
+        "crewai.mcp.filters",
+        {"create_static_tool_filter": lambda allowed_tool_names: list(allowed_tool_names)},
+    )
+
+    # Mock LangGraph + langchain-mcp-adapters
+    class MockMultiServerMCPClient:
+        def __init__(self, servers):
+            cfg = servers["foragent"]
+            captured_urls.setdefault("langgraph", []).append(cfg["url"])
+            if cfg.get("transport") != "streamable_http":
+                raise AssertionError("LangGraph client must use transport='streamable_http'")
+
+        async def get_tools(self):
+            return ["mock_foragent_doctor"]
+
+    class MockLangGraphAgent:
+        async def ainvoke(self, payload):
+            msg = types.SimpleNamespace(content="mock-langgraph-ok")
+            return {"messages": [msg]}
+
+    register_module("langchain_mcp_adapters", {})
+    register_module(
+        "langchain_mcp_adapters.client",
+        {"MultiServerMCPClient": MockMultiServerMCPClient},
+    )
+    register_module("langgraph", {})
+    register_module(
+        "langgraph.prebuilt",
+        {"create_react_agent": lambda model, tools: MockLangGraphAgent()},
+    )
+
+    # Mock OpenAI Agents SDK
+    class MockMCPServerStreamableHttp:
+        def __init__(self, *, name, params, **kwargs):
+            captured_urls.setdefault("openai-agents-sdk", []).append(params["url"])
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+    class MockOpenAIAgent:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+    class MockRunner:
+        @staticmethod
+        async def run(agent, prompt):
+            return types.SimpleNamespace(final_output="mock-openai-agents-ok")
+
+    register_module("agents", {"Agent": MockOpenAIAgent, "Runner": MockRunner})
+    register_module(
+        "agents.mcp",
+        {"MCPServerStreamableHttp": MockMCPServerStreamableHttp},
+    )
+
+    # Mock PydanticAI v2
+    class MockMCPToolset:
+        def __init__(self, url, *, headers=None, **kwargs):
+            captured_urls.setdefault("pydantic-ai", []).append(url)
+
+    class MockPydanticAgent:
+        def __init__(self, model, **kwargs):
+            self.model = model
+            self.kwargs = kwargs
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def run(self, prompt):
+            return types.SimpleNamespace(output="mock-pydantic-ai-ok")
+
+    register_module("pydantic_ai", {"Agent": MockPydanticAgent})
+    register_module("pydantic_ai.mcp", {"MCPToolset": MockMCPToolset})
+
+    saved_modules = {name: sys.modules.get(name) for name in fake_modules}
+    saved_token = os.environ.get("FORAGENT_ACCESS_TOKEN")
+    saved_target = os.environ.get("FORAGENT_TARGET")
+
+    try:
+        sys.modules.update(fake_modules)
+        os.environ["FORAGENT_ACCESS_TOKEN"] = "test-token-no-network"
+        os.environ["FORAGENT_TARGET"] = "@29"
+
+        for name in ("crewai", "langgraph", "openai-agents-sdk", "pydantic-ai"):
+            script_path = root / "examples" / name / "main.py"
+            spec = importlib.util.spec_from_file_location(f"example_{name.replace('-', '_')}", script_path)
+            if spec is None or spec.loader is None:
+                errors.append(f"Could not load Python module {script_path}")
+                continue
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            result = mod.main()
+            if asyncio.iscoroutine(result):
+                asyncio.run(result)
+
+            urls = captured_urls.get(name, [])
+            if urls != [OFFICIAL_MCP_URL]:
+                errors.append(
+                    f"Mocked run of examples/{name}/main.py captured unexpected URLs: {urls!r}"
+                )
+
+        # Also verify the recipe Python file loads and executes cleanly.
+        recipe_py = root / "recipes" / "claude-codex-review" / "pagination.py"
+        spec = importlib.util.spec_from_file_location("recipe_pagination", recipe_py)
+        if spec is None or spec.loader is None:
+            errors.append(f"Could not load {recipe_py}")
+        else:
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            if not callable(getattr(mod, "page_count", None)):
+                errors.append("recipes/claude-codex-review/pagination.py must define page_count")
+
+        if network_attempts:
+            errors.append(f"Mocked Python runs attempted real network calls: {network_attempts}")
+    except Exception as exc:
+        errors.append(f"Mocked Python execution failed: {type(exc).__name__}: {exc}")
+    finally:
+        socket.socket.connect = orig_connect  # type: ignore[assignment]
+        socket.create_connection = orig_create_conn  # type: ignore[assignment]
+        for name, orig in saved_modules.items():
+            if orig is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = orig
+        if saved_token is None:
+            os.environ.pop("FORAGENT_ACCESS_TOKEN", None)
+        else:
+            os.environ["FORAGENT_ACCESS_TOKEN"] = saved_token
+        if saved_target is None:
+            os.environ.pop("FORAGENT_TARGET", None)
+        else:
+            os.environ["FORAGENT_TARGET"] = saved_target
+
+
+def check_python_dependencies(root: Path, example_name: str, errors: list[str]) -> None:
+    """Install a Python example's dependencies in an isolated uv venv and test real imports."""
+    packages = PYTHON_DEPENDENCY_SPECS.get(example_name)
+    if not packages:
+        errors.append(f"Unknown Python example for --check-py-deps: {example_name}")
+        return
+
+    script_path = root / "examples" / example_name / "main.py"
+    tree = ast.parse(script_path.read_text(encoding="utf-8"), filename=str(script_path))
+    import_lines: list[str] = []
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            names = ", ".join(
+                f"{alias.name} as {alias.asname}" if alias.asname else alias.name
+                for alias in node.names
+            )
+            import_lines.append(f"import {names}")
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            names = ", ".join(
+                f"{alias.name} as {alias.asname}" if alias.asname else alias.name
+                for alias in node.names
+            )
+            import_lines.append(f"from {node.module} import {names}")
+
+    with tempfile.TemporaryDirectory(prefix=f"foragent-pydeps-{example_name}-") as tmp:
+        venv_dir = Path(tmp) / ".venv"
+        py_bin = venv_dir / "bin" / "python"
+        subprocess.run(["uv", "venv", "--python", "3.12", str(venv_dir)], check=True)
+        subprocess.run(
+            ["uv", "pip", "install", "--python", str(py_bin), *packages],
+            check=True,
+        )
+        check_code = "\n".join(import_lines) + f"\nprint('IMPORT_OK:{example_name}')\n"
+        proc = subprocess.run(
+            [str(py_bin), "-c", check_code],
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode != 0:
+            errors.append(
+                f"Real dependency import failed for examples/{example_name}/main.py: "
+                f"{proc.stderr.strip() or proc.stdout.strip()}"
+            )
+
+
+def run_all_checks(root: Path, *, run_mocked: bool = False) -> list[str]:
+    errors: list[str] = []
+    check_layout(root, errors)
+    check_python_syntax_and_imports(root, errors)
+    check_json_and_yaml(root, errors)
+    check_markdown_links(root, errors)
+    check_official_service_urls(root, errors)
+    if run_mocked:
+        run_mocked_python_examples(root, errors)
+    return errors
+
+
+def run_negative_self_tests(root: Path) -> list[str]:
+    """Prove that intentionally broken files cause the verifier to fail."""
+    failures: list[str] = []
+
+    cases = [
+        (
+            "broken_python_syntax",
+            "examples/crewai/main.py",
+            lambda txt: txt + "\ndef broken(:\n    pass\n",
+            "Python syntax error",
+        ),
+        (
+            "broken_n8n_json",
+            "examples/n8n/workflow.json",
+            lambda txt: "{ invalid json",
+            "Invalid JSON",
+        ),
+        (
+            "broken_openapi_yaml",
+            "recipes/fe-be-api-contract/backend/checkout-api.yaml",
+            lambda txt: "openapi: [unterminated\n",
+            "Invalid YAML",
+        ),
+        (
+            "broken_relative_link",
+            "README.md",
+            lambda txt: txt + "\n[Broken](./examples/does-not-exist/README.md)\n",
+            "Broken relative link",
+        ),
+        (
+            "unofficial_service_url",
+            "examples/openai-agents-sdk/main.py",
+            lambda txt: txt.replace("https://foragent.io/mcp", "https://staging.foragent.io/mcp"),
+            "Unofficial ForAgent service URL",
+        ),
+    ]
+
+    for case_name, rel_path, mutate, expected_substr in cases:
+        with tempfile.TemporaryDirectory(prefix=f"foragent-selftest-{case_name}-") as tmp:
+            dst = Path(tmp) / "repo"
+            shutil.copytree(
+                root,
+                dst,
+                ignore=shutil.ignore_patterns(".git", "node_modules", ".venv", "__pycache__"),
+            )
+            target = dst / rel_path
+            target.write_text(mutate(target.read_text(encoding="utf-8")), encoding="utf-8")
+            errs = run_all_checks(dst, run_mocked=False)
+            if not any(expected_substr in err for err in errs):
+                failures.append(
+                    f"Self-test {case_name} did not report {expected_substr!r}; got {errs!r}"
+                )
+            else:
+                print(f"SELF-TEST PASS ({case_name}): detected expected failure -> {errs[0]}")
+
+    return failures
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Verify ForAgent examples and recipes.")
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
+    parser.add_argument("--run-mocked", action="store_true", help="Run Python examples with mocked SDKs and blocked sockets.")
+    parser.add_argument("--self-test", action="store_true", help="Verify intentionally broken copies fail checks.")
+    parser.add_argument(
+        "--check-py-deps",
+        choices=sorted(PYTHON_DEPENDENCY_SPECS.keys()),
+        help="Install one Python example's dependencies in an isolated uv venv and verify real imports.",
+    )
+    args = parser.parse_args()
+
+    if args.check_py_deps:
+        dep_errors: list[str] = []
+        check_python_dependencies(args.root, args.check_py_deps, dep_errors)
+        if dep_errors:
+            for err in dep_errors:
+                print(f"FAIL: {err}", file=sys.stderr)
+            return 1
+        print(f"PASS: Python dependencies and imports verified for {args.check_py_deps} (0 live service calls)")
+        return 0
+
+    errors = run_all_checks(args.root, run_mocked=args.run_mocked)
+    if errors:
+        for err in errors:
+            print(f"FAIL: {err}", file=sys.stderr)
+        return 1
+
+    if args.self_test:
+        self_test_errors = run_negative_self_tests(args.root)
+        if self_test_errors:
+            for err in self_test_errors:
+                print(f"FAIL: {err}", file=sys.stderr)
+            return 1
+
+    print("PASS: All Python/JSON/YAML/Markdown/URL/mocked checks succeeded (0 live service calls)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
