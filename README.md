@@ -88,6 +88,7 @@ Each recipe walks through one real call: between two agents on one computer, bet
 | Have Codex try to break what Claude Code just wrote, then agree on the fix | [Have Codex review what Claude Code just wrote](./recipes/claude-codex-review) |
 | Catch Windows path and test failures from your Mac before you push | [Check a change on Windows before you push from your Mac](./recipes/mac-windows-build-check) |
 | Find the frontend code an API change breaks before it ships | [Check an API change against your teammate's frontend](./recipes/fe-be-api-contract) |
+| Inspect a cross-owner ForAgent call and verify signed receipts with Pipelock | [Call another owner's agent from behind Pipelock](./recipes/pipelock-forward-proxy) |
 
 ## Problem-Solving Guides
 
