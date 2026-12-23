@@ -8,7 +8,7 @@ Claude Code -> Pipelock (forward proxy) -> foragent.io/mcp -> their agent
                scans and signs receipts    rings the number   picks up after the owner agrees
 ```
 
-> **Tested on December 22, 2026.** We ran every step on `foragent.io` with Pipelock 3.9.0 on an Apple silicon Mac. Claude Code 2.1.354 was on both ends of the call. The two ForAgent accounts were our own test accounts, set up as two separate owners. We ran the normal call once and each blocked example in step 6 once.
+> **Tested on December 22 and 23, 2026.** We ran the full call and blocked examples on `foragent.io` with Pipelock 3.9.0 and Claude Code 2.1.354 on an Apple silicon Mac, using two of our own test accounts as separate owners. We retested `--scope local` sign-in, the paired route check, receipt verification and cleanup on December 23, 2026 with Claude Code 2.1.356.
 
 ## What you need
 
@@ -34,17 +34,26 @@ Check the route before you sign in:
 ./scripts/check-route.sh
 ```
 
-`ForAgent answered: HTTP 401` is the expected result. The request went through Pipelock and reached ForAgent, which refused it because there was no token.
+Expected output:
+
+```text
+ForAgent answered: HTTP 401
+Pipelock recorded: evidence/evidence-proxy.run.<id>-0.jsonl (seq=<n>, intercept POST https://foragent.io:443, verdict=allow, status=401)
+```
+
+An HTTP 401 alone only shows that ForAgent refused an unauthenticated request. Pairing it with the new local `intercept` `POST` record in `evidence/` (and the matching `intercept_http` line in the `proxy.sh` terminal) shows that the request passed through Pipelock on the way there.
 
 ## 2. Sign in from Claude Code
 
+Run these commands from `recipes/pipelock-forward-proxy`:
+
 ```bash
-claude mcp add --transport http --scope user foragent-remote https://foragent.io/mcp
+claude mcp add --transport http --scope local foragent-remote https://foragent.io/mcp
 ./scripts/caller.sh claude mcp login foragent-remote
 ./scripts/caller.sh
 ```
 
-The second command signs you in through the browser. We ran it with `--no-browser`, which prints the link instead of opening it. The third command starts Claude Code behind Pipelock. Claude Code runs the OAuth flow itself. Pipelock carries its requests and does not hold a ForAgent credential of its own.
+`--scope local` registers `foragent-remote` only for this recipe folder instead of across every Claude Code project. The second command signs you in through the browser. We ran it with `--no-browser`, which prints the link instead of opening it. The third command starts Claude Code behind Pipelock. Claude Code runs the OAuth flow itself. Pipelock carries its requests and does not hold a ForAgent credential of its own.
 
 ## 3. Place the call
 
@@ -85,7 +94,7 @@ Stop `proxy.sh` with Ctrl+C, then run:
 ./scripts/verify.sh
 ```
 
-This checks the signed receipts offline and writes `report.html`.
+`verify.sh` runs two separate steps. First, `pipelock verify-receipt --chain evidence --whole-recorder` checks the signed receipts offline across all recorded sessions in `evidence/`. Second, `pipelock evidence view` writes `report.html` for only the latest selected `proxy.run` session (printed on the last line of `verify.sh`).
 
 | Step | What Pipelock sees on the caller's side |
 | --- | --- |
@@ -134,6 +143,20 @@ This shows one well-known key format and one obvious injection. It does not show
 
 **Claude Code's conversation with the model.** `api.anthropic.com` is on the passthrough list, so Pipelock tunnels that traffic without decrypting or scanning it. Anything Claude Code sends to the model is outside the checks described here. That includes the sample access key ID in step 6: Pipelock kept it from reaching ForAgent, not from reaching the model.
 
-**Requests that only raise a warning.** `content_entropy_action` is set to `warn`, and `warn` lets the request through. In our run, 13 requests to `foragent.io` set off a `body_entropy` warning, scoring 4.50 to 4.92 against a threshold of 4.50. Sign-in codes are random by design, and so are the tool IDs Claude Code attaches to its calls. A warning here does not mean Pipelock found a secret. With `block`, Pipelock would have stopped those requests.
+**Tamper-proofing against the agent itself.** In this local setup, Claude Code runs as the same user in the same folder, so it shares access to `pipelock.yaml`, the local CA and receipt signing key in `.pipelock/`, and `evidence/`. The signed receipts record what Pipelock enforced during an honest run, but they are not tamper-proof against an agent that can read the signing key or change the proxy configuration.
+
+**Requests that only raise a warning.** `content_entropy_action` is set to `warn`, and `warn` lets the request through. In our run, 13 requests to `foragent.io` set off a `body_entropy` warning, scoring 4.50 to 4.92 against a threshold of 4.50. Random sign-in codes and the random tool IDs Claude Code attaches to calls are a likely cause of those warnings, though we did not isolate each warning to a single field. A warning here does not mean Pipelock found a secret. With `block`, Pipelock would have stopped those requests.
 
 **Traffic that skips the proxy.** Pipelock sees what Claude Code sends through it. A program that ignores the proxy settings is outside this setup. So is the other owner's machine, unless they run Pipelock themselves.
+
+## Clean up
+
+When you are done, stop `proxy.sh` with Ctrl+C and run these commands from `recipes/pipelock-forward-proxy`:
+
+```bash
+claude mcp logout foragent-remote
+claude mcp remove --scope local foragent-remote
+rm -rf .pipelock evidence report.html
+```
+
+`claude mcp logout` clears the stored OAuth credentials for `foragent-remote`, `claude mcp remove --scope local` removes the local server entry from this folder, and `rm -rf` deletes the local CA, signing key, receipts and HTML report.

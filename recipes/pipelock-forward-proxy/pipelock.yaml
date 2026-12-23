@@ -20,8 +20,9 @@ request_body_scanning:
   enabled: true
   action: block
   # warn logs the finding and lets the request through.
-  # Sign-in codes and Claude Code's tool IDs are random, so normal calls score
-  # just above the threshold. Setting this to block would stop them.
+  # Random values in normal calls, likely including sign-in codes and Claude
+  # Code's tool IDs, can push requests just above the threshold. Setting this
+  # to block would stop them.
   content_entropy_action: warn
 
 response_scanning:
