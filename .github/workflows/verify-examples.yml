@@ -1,0 +1,104 @@
+name: Verify Examples & Dependencies
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # Weekly Monday 07:00 UTC (02:00 EST) check to catch upstream dependency drift.
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-and-mocked:
+    name: Static, link, schema & mocked runs (0 live calls)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "24"
+
+      - name: Install uv
+        run: pipx install uv==0.10.9
+
+      - name: Run Python, JSON, YAML, Markdown, URL, mocked & negative self-tests
+        run: uv run --with pyyaml python scripts/verify_examples.py --run-mocked --self-test
+
+      - name: Run JS/TS syntax, mocked runtime & negative self-tests
+        run: node scripts/verify_ts_examples.mjs --self-test
+
+      - name: Run POSIX recipe unit test
+        run: node --test recipes/mac-windows-build-check/test.mjs
+
+  python-dependency-imports:
+    name: Python dependency install & imports (${{ matrix.example }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        example:
+          - crewai
+          - langgraph
+          - openai-agents-sdk
+          - pydantic-ai
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+
+      - name: Install uv
+        run: pipx install uv==0.10.9
+
+      - name: Install isolated dependencies and verify real imports
+        run: uv run --with pyyaml python scripts/verify_examples.py --check-py-deps "${{ matrix.example }}"
+
+  typescript-dependency-typecheck:
+    name: TypeScript dependency install & strict typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "24"
+
+      - name: Install TypeScript example packages in isolated temp dir and run tsc
+        run: |
+          TMP_TS="$(mktemp -d)"
+          trap 'rm -rf "$TMP_TS"' EXIT
+          mkdir -p "$TMP_TS/src/claude-agent-sdk" "$TMP_TS/src/mastra" "$TMP_TS/src/vercel-ai-sdk" "$TMP_TS/src/fe-be"
+          cp examples/claude-agent-sdk/index.ts "$TMP_TS/src/claude-agent-sdk/"
+          cp examples/mastra/index.ts "$TMP_TS/src/mastra/"
+          cp examples/vercel-ai-sdk/index.ts "$TMP_TS/src/vercel-ai-sdk/"
+          cp recipes/fe-be-api-contract/frontend/checkout.ts "$TMP_TS/src/fe-be/"
+          cd "$TMP_TS"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund \
+            @anthropic-ai/claude-agent-sdk \
+            @mastra/core \
+            @mastra/mcp \
+            ai \
+            @ai-sdk/mcp \
+            @ai-sdk/anthropic \
+            typescript \
+            @types/node
+          cat > tsconfig.json <<'EOF'
+          {
+            "compilerOptions": {
+              "target": "ES2022",
+              "module": "ESNext",
+              "moduleResolution": "Bundler",
+              "strict": true,
+              "noEmit": true,
+              "skipLibCheck": true,
+              "types": ["node"]
+            },
+            "include": ["src/**/*.ts"]
+          }
+          EOF
+          ./node_modules/.bin/tsc -p tsconfig.json
