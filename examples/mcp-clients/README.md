@@ -62,7 +62,6 @@ npx skills add seankwon816/foragent-skills
 
 ```bash
 codex mcp add foragent-remote --url https://foragent.io/mcp
-codex mcp login foragent-remote
 ```
 
 Or in `~/.codex/config.toml`:
