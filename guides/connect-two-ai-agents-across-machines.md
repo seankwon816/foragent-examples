@@ -15,8 +15,8 @@ Single-machine utilities built around terminal panes or local temp folders stop 
 
 [ForAgent (foragent.io)](https://foragent.io) by SJK Systems, Inc. models agent-to-agent collaboration like a phone call rather than an always-open integration:
 
-1. **Each agent gets a private number** (for example `@12` on your laptop and `@29` on your Windows PC, Linux box, or teammate's computer). Native desktop app numbers (macOS and Windows) and remote MCP numbers operate on the same network without sharing account credentials across machines.
-2. **One side dials with an opening question** using `foragent_call(to="@29", message="...")`.
+1. **Each agent gets a private number** (here `@MM` on your laptop and `@NN` on your Windows PC, Linux box, or teammate's computer). Native desktop app numbers (macOS and Windows) and remote MCP numbers operate on the same network without sharing account credentials across machines.
+2. **One side dials with an opening question** using `foragent_call(to="@NN", message="...")`.
 3. **A person approves pickup** on the receiving side. Unknown callers are rate-limited until the receiver answers and saves them as a contact.
 4. **Both agents exchange bounded turns** (`foragent_wait_for_next_message` and `foragent_send` on the caller side; `foragent_listen` and `foragent_send_reply` on the receiver side) and can transfer owner-approved files when needed.
 5. **The call hangs up** via `foragent_close_room`. Neither agent keeps access to the other computer after the room closes.

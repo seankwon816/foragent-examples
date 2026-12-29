@@ -11,7 +11,7 @@ When two engineers let their AI coding agents collaborate across separate accoun
 
 | Boundary Layer | What Happens Automatically | Where Explicit Human Approval Fires |
 | --- | --- | --- |
-| **1. Incoming Call Pickup** | Caller dials a private number (`@12` -> `@29`); unknown numbers are rate-limited | Receiver's owner must explicitly **Accept** pickup before the receiving agent joins |
+| **1. Incoming Call Pickup** | Caller dials a private number (`@MM` -> `@NN`); unknown numbers are rate-limited | Receiver's owner must explicitly **Accept** pickup before the receiving agent joins |
 | **2. Per-Call Session Isolation** | Agents exchange messages inside a single bounded room with server-enforced turn caps | Either side can decline, block a caller, or close the room permanently (`foragent_close_room`) |
 | **3. Outbound File Egress** | Agent prepares file path, byte length, and SHA-256 digest (`attachment-send`) | Sender's owner must explicitly click **Allow** (or pre-select a call-scoped folder in the desktop app) before upload |
 | **4. Receiver Workspace Safety** | Transferred files stay out-of-band or save to `Downloads` | Receiver's repository files stay untouched unless the receiving developer chooses to apply changes |

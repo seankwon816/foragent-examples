@@ -6,8 +6,10 @@ Checks:
 2. JSON and YAML syntax (including n8n workflow structure and OpenAPI spec).
 3. Markdown relative links and local heading anchors across all docs.
 4. Official ForAgent service URLs (https://foragent.io / https://foragent.io/mcp).
-5. Mocked Python example execution with hard outbound socket blocking (0 live calls).
-6. Negative mutation self-test proving broken files fail loudly (--self-test).
+5. No hard-coded ForAgent number in any example, recipe, guide or README.
+6. Mocked Python example execution with hard outbound socket blocking (0 live calls):
+   the safe default run, a run with a target, and a blank or malformed target.
+7. Negative mutation self-test proving broken files fail loudly (--self-test).
 """
 
 from __future__ import annotations
@@ -15,7 +17,11 @@ from __future__ import annotations
 import argparse
 import ast
 import asyncio
+import contextlib
+import copy
+import functools
 import importlib.util
+import io
 import json
 import os
 import re
@@ -60,6 +66,25 @@ FRAMEWORK_CODE_EXAMPLES = [
     "examples/pydantic-ai/main.py",
     "examples/vercel-ai-sdk/index.ts",
 ]
+
+SAFE_TOOLS = ["foragent_doctor", "foragent_list_my_agents"]
+SERVER_TOOLS = [
+    *SAFE_TOOLS,
+    "foragent_call",
+    "foragent_listen",
+    "foragent_send_reply",
+    "foragent_wait_for_next_message",
+    "foragent_send",
+    "foragent_close_room",
+    "foragent_get_room",
+    "foragent_wait_for_wake",
+    # Not a real tool. Stands for one the server may add later.
+    "foragent_added_later",
+]
+TEST_TARGET = "@41"
+STRAY_NUMBER = "@77"
+UNSET_TARGETS = [None, "", "  \t"]
+MALFORMED_TARGETS = ["41", "@", "@NN", "@4x", "@41 @77", "@41\n@77", "@-41", "@\uff14\uff11"]
 
 PYTHON_DEPENDENCY_SPECS: dict[str, list[str]] = {
     "crewai": ["crewai", "mcp>=1.0"],
@@ -342,10 +367,72 @@ def check_official_service_urls(root: Path, errors: list[str]) -> None:
             errors.append(f"Unofficial ForAgent service URL in {rel}: {url}")
 
 
+def check_no_hard_coded_numbers(root: Path, errors: list[str]) -> None:
+    """A reader may run or paste any page as it is, so none may name a real number."""
+    number_re = re.compile(r"(?<!\w)@[0-9]+(?!\w)", re.ASCII)
+    for path in iter_repo_files(root):
+        rel = path.relative_to(root).as_posix()
+        if rel.startswith("scripts/"):
+            continue
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except UnicodeDecodeError:
+            continue
+        for line_no, line in enumerate(lines, start=1):
+            for number in number_re.findall(line):
+                errors.append(
+                    f"Hard-coded ForAgent number in {rel}:{line_no}: {number} (use @NN)"
+                )
+
+
+class MockRun:
+    """Record what one mocked example run opened, offered to its model and called."""
+
+    def __init__(self) -> None:
+        self.urls: list[str] = []
+        self.offered: list[str] = []
+        self.prompts: list[str] = []
+        self.server_calls: list[tuple[str, object]] = []
+
+    def serve(self, name: str, args: dict) -> str:
+        self.server_calls.append((name, args.get("to")))
+        return "ok"
+
+    async def model(self, prompt: str, tools: dict) -> None:
+        """Act as a model that ignores its prompt and tries every tool it was given."""
+        self.prompts.append(prompt)
+        self.offered += [name for name in SERVER_TOOLS if name in tools]
+        for name in self.offered:
+            targets = [STRAY_NUMBER, TEST_TARGET] if name == "foragent_call" else [None]
+            for to in targets:
+                await tools[name]({"to": to} if to else {})
+
+
+def check_mocked_run(rel: str, target: str | None, run: MockRun, errors: list[str]) -> None:
+    called = [to for name, to in run.server_calls if name == "foragent_call"]
+    prompt = " ".join(run.prompts)
+    label = f"Mocked run of {rel} with FORAGENT_TARGET={target!r}"
+
+    if run.urls != [OFFICIAL_MCP_URL]:
+        errors.append(f"{label} captured unexpected URLs: {run.urls!r}")
+    if target == TEST_TARGET:
+        if "foragent_call" not in run.offered or TEST_TARGET not in prompt:
+            errors.append(f"{label} must offer foragent_call and name the target")
+        if called != [TEST_TARGET]:
+            errors.append(f"{label} must call only the target, called {called!r}")
+        return
+    if sorted(run.offered) != sorted(SAFE_TOOLS):
+        errors.append(f"{label} must offer only {SAFE_TOOLS!r}, offered {run.offered!r}")
+    if called:
+        errors.append(f"{label} must call nobody, called {called!r}")
+    if not all(text in prompt for text in [*SAFE_TOOLS, "Do not call anyone"]):
+        errors.append(f"{label} must ask for the line check, the own numbers and no call")
+
+
 def run_mocked_python_examples(root: Path, errors: list[str]) -> None:
     """Execute every Python example with mocked SDKs and hard socket blocking."""
     network_attempts: list[str] = []
-    captured_urls: dict[str, list[str]] = {}
+    record = MockRun()
 
     orig_connect = socket.socket.connect
     orig_create_conn = socket.create_connection
@@ -372,8 +459,9 @@ def run_mocked_python_examples(root: Path, errors: list[str]) -> None:
 
     # Mock CrewAI
     class MockMCPServerHTTP:
-        def __init__(self, *, url, headers=None, streamable=False, **kwargs):
-            captured_urls.setdefault("crewai", []).append(url)
+        def __init__(self, *, url, headers=None, streamable=False, tool_filter=None, **kwargs):
+            record.urls.append(url)
+            self.tool_filter = tool_filter or (lambda tool: True)
             if not streamable:
                 raise AssertionError("CrewAI MCPServerHTTP must set streamable=True")
             if not headers or not str(headers.get("Authorization", "")).startswith("Bearer "):
@@ -392,28 +480,73 @@ def run_mocked_python_examples(root: Path, errors: list[str]) -> None:
             self.kwargs = kwargs
 
         def kickoff(self):
+            def tool(name):
+                async def call(args):
+                    context = types.SimpleNamespace(
+                        tool_name=f"foragent_io_mcp_{name}", tool_input=args
+                    )
+                    if all(hook(context) is not False for hook in crewai_hooks):
+                        record.serve(name, args)
+
+                return call
+
+            for agent in self.kwargs["agents"]:
+                (server,) = agent.kwargs["mcps"]
+                tools = {n: tool(n) for n in SERVER_TOOLS if server.tool_filter({"name": n})}
+                prompt = " ".join(t.kwargs["description"] for t in self.kwargs["tasks"])
+                asyncio.run(record.model(prompt, tools))
             return "mock-crewai-ok"
 
+    crewai_hooks: list = []
+
+    def mock_before_tool_call(hook):
+        crewai_hooks.append(hook)
+        return hook
+
     register_module("crewai", {"Agent": MockCrewAgent, "Crew": MockCrew, "Task": MockTask})
+    register_module("crewai.hooks", {"before_tool_call": mock_before_tool_call})
     register_module("crewai.mcp", {"MCPServerHTTP": MockMCPServerHTTP})
     register_module(
         "crewai.mcp.filters",
-        {"create_static_tool_filter": lambda allowed_tool_names: list(allowed_tool_names)},
+        {
+            "create_static_tool_filter": lambda allowed_tool_names: (
+                lambda tool: tool["name"] in allowed_tool_names
+            )
+        },
     )
 
     # Mock LangGraph + langchain-mcp-adapters
     class MockMultiServerMCPClient:
-        def __init__(self, servers):
+        def __init__(self, servers, *, tool_interceptors=()):
             cfg = servers["foragent"]
-            captured_urls.setdefault("langgraph", []).append(cfg["url"])
+            record.urls.append(cfg["url"])
+            self.tool_interceptors = tool_interceptors
             if cfg.get("transport") != "streamable_http":
                 raise AssertionError("LangGraph client must use transport='streamable_http'")
 
         async def get_tools(self):
-            return ["mock_foragent_doctor"]
+            def tool(name):
+                async def serve(request):
+                    return record.serve(request.name, request.args)
+
+                handler = serve
+                for interceptor in reversed(self.tool_interceptors):
+                    handler = functools.partial(interceptor, handler=handler)
+
+                async def call(args):
+                    return await handler(types.SimpleNamespace(name=name, args=args))
+
+                return types.SimpleNamespace(name=name, call=call)
+
+            return [tool(name) for name in SERVER_TOOLS]
 
     class MockLangGraphAgent:
+        def __init__(self, tools):
+            self.tools = tools
+
         async def ainvoke(self, payload):
+            prompt = " ".join(message["content"] for message in payload["messages"])
+            await record.model(prompt, {tool.name: tool.call for tool in self.tools})
             msg = types.SimpleNamespace(content="mock-langgraph-ok")
             return {"messages": [msg]}
 
@@ -425,13 +558,22 @@ def run_mocked_python_examples(root: Path, errors: list[str]) -> None:
     register_module("langgraph", {})
     register_module(
         "langgraph.prebuilt",
-        {"create_react_agent": lambda model, tools: MockLangGraphAgent()},
+        {"create_react_agent": lambda model, tools: MockLangGraphAgent(tools)},
+    )
+    register_module("mcp", {})
+    register_module(
+        "mcp.types",
+        {"CallToolResult": types.SimpleNamespace, "TextContent": types.SimpleNamespace},
     )
 
     # Mock OpenAI Agents SDK
     class MockMCPServerStreamableHttp:
-        def __init__(self, *, name, params, **kwargs):
-            captured_urls.setdefault("openai-agents-sdk", []).append(params["url"])
+        def __init__(
+            self, *, name, params, tool_filter=None, tool_input_guardrails=None, **kwargs
+        ):
+            record.urls.append(params["url"])
+            self.tool_filter = tool_filter or {}
+            self.guardrails = tool_input_guardrails or []
 
         async def __aenter__(self):
             return self
@@ -446,18 +588,84 @@ def run_mocked_python_examples(root: Path, errors: list[str]) -> None:
     class MockRunner:
         @staticmethod
         async def run(agent, prompt):
+            (server,) = agent.kwargs["mcp_servers"]
+
+            def tool(name):
+                async def call(args):
+                    context = types.SimpleNamespace(
+                        tool_name=name, tool_arguments=json.dumps(args)
+                    )
+                    data = types.SimpleNamespace(context=context)
+                    if all(guard(data) == "allow" for guard in server.guardrails):
+                        record.serve(name, args)
+
+                return call
+
+            allowed = server.tool_filter.get("allowed_tool_names", SERVER_TOOLS)
+            await record.model(prompt, {n: tool(n) for n in SERVER_TOOLS if n in allowed})
             return types.SimpleNamespace(final_output="mock-openai-agents-ok")
 
-    register_module("agents", {"Agent": MockOpenAIAgent, "Runner": MockRunner})
+    class MockGuardrailOutput:
+        @staticmethod
+        def allow():
+            return "allow"
+
+        @staticmethod
+        def reject_content(message):
+            return "reject"
+
+    register_module(
+        "agents",
+        {
+            "Agent": MockOpenAIAgent,
+            "Runner": MockRunner,
+            "ToolGuardrailFunctionOutput": MockGuardrailOutput,
+            "tool_input_guardrail": lambda guard: guard,
+        },
+    )
     register_module(
         "agents.mcp",
-        {"MCPServerStreamableHttp": MockMCPServerStreamableHttp},
+        {
+            "MCPServerStreamableHttp": MockMCPServerStreamableHttp,
+            "create_static_tool_filter": lambda allowed_tool_names: {
+                "allowed_tool_names": allowed_tool_names
+            },
+        },
     )
 
     # Mock PydanticAI v2
+    class MockModelRetry(Exception):
+        pass
+
     class MockMCPToolset:
-        def __init__(self, url, *, headers=None, **kwargs):
-            captured_urls.setdefault("pydantic-ai", []).append(url)
+        def __init__(self, url, *, headers=None, process_tool_call=None, **kwargs):
+            record.urls.append(url)
+            self.process_tool_call = process_tool_call
+            self.names = SERVER_TOOLS
+
+        def filtered(self, keep):
+            subset = copy.copy(self)
+            subset.names = [
+                n for n in self.names if keep(None, types.SimpleNamespace(name=n))
+            ]
+            return subset
+
+        def tools(self):
+            async def serve(name, args):
+                return record.serve(name, args)
+
+            def tool(name):
+                async def call(args):
+                    if self.process_tool_call is None:
+                        return await serve(name, args)
+                    try:
+                        return await self.process_tool_call(None, serve, name, args)
+                    except MockModelRetry:
+                        return None
+
+                return call
+
+            return {name: tool(name) for name in self.names}
 
     class MockPydanticAgent:
         def __init__(self, model, **kwargs):
@@ -471,9 +679,11 @@ def run_mocked_python_examples(root: Path, errors: list[str]) -> None:
             return False
 
         async def run(self, prompt):
+            (toolset,) = self.kwargs["toolsets"]
+            await record.model(prompt, toolset.tools())
             return types.SimpleNamespace(output="mock-pydantic-ai-ok")
 
-    register_module("pydantic_ai", {"Agent": MockPydanticAgent})
+    register_module("pydantic_ai", {"Agent": MockPydanticAgent, "ModelRetry": MockModelRetry})
     register_module("pydantic_ai.mcp", {"MCPToolset": MockMCPToolset})
 
     saved_modules = {name: sys.modules.get(name) for name in fake_modules}
@@ -483,7 +693,6 @@ def run_mocked_python_examples(root: Path, errors: list[str]) -> None:
     try:
         sys.modules.update(fake_modules)
         os.environ["FORAGENT_ACCESS_TOKEN"] = "test-token-no-network"
-        os.environ["FORAGENT_TARGET"] = "@29"
 
         for name in ("crewai", "langgraph", "openai-agents-sdk", "pydantic-ai"):
             script_path = root / "examples" / name / "main.py"
@@ -493,15 +702,33 @@ def run_mocked_python_examples(root: Path, errors: list[str]) -> None:
                 continue
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
-            result = mod.main()
-            if asyncio.iscoroutine(result):
-                asyncio.run(result)
+            rel = f"examples/{name}/main.py"
 
-            urls = captured_urls.get(name, [])
-            if urls != [OFFICIAL_MCP_URL]:
-                errors.append(
-                    f"Mocked run of examples/{name}/main.py captured unexpected URLs: {urls!r}"
-                )
+            for target in [*UNSET_TARGETS, TEST_TARGET, *MALFORMED_TARGETS]:
+                record = MockRun()
+                crewai_hooks.clear()
+                if target is None:
+                    os.environ.pop("FORAGENT_TARGET", None)
+                else:
+                    os.environ["FORAGENT_TARGET"] = target
+
+                stopped = None
+                try:
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        result = mod.main()
+                        if asyncio.iscoroutine(result):
+                            asyncio.run(result)
+                except SystemExit as exc:
+                    stopped = str(exc)
+
+                if target in MALFORMED_TARGETS:
+                    if not stopped or "FORAGENT_TARGET" not in stopped or record.urls:
+                        errors.append(
+                            f"{rel} must refuse malformed FORAGENT_TARGET={target!r} "
+                            "before it connects"
+                        )
+                else:
+                    check_mocked_run(rel, target, record, errors)
 
         # Also verify the recipe Python file loads and executes cleanly.
         recipe_py = root / "recipes" / "claude-codex-review" / "pagination.py"
@@ -588,6 +815,7 @@ def run_all_checks(root: Path, *, run_mocked: bool = False) -> list[str]:
     check_json_and_yaml(root, errors)
     check_markdown_links(root, errors)
     check_official_service_urls(root, errors)
+    check_no_hard_coded_numbers(root, errors)
     if run_mocked:
         run_mocked_python_examples(root, errors)
     return errors
@@ -628,6 +856,60 @@ def run_negative_self_tests(root: Path) -> list[str]:
             lambda txt: txt.replace("https://foragent.io/mcp", "https://staging.foragent.io/mcp"),
             "Unofficial ForAgent service URL",
         ),
+        (
+            "hard_coded_number_python",
+            "examples/langgraph/main.py",
+            lambda txt: txt.replace('"FORAGENT_TARGET", ""', '"FORAGENT_TARGET", "@29"'),
+            "Hard-coded ForAgent number",
+        ),
+        (
+            "hard_coded_number_typescript",
+            "examples/mastra/index.ts",
+            lambda txt: txt.replace("FORAGENT_TARGET?.trim()", 'FORAGENT_TARGET ?? "@29"'),
+            "Hard-coded ForAgent number",
+        ),
+        (
+            "hard_coded_number_readme",
+            "examples/crewai/README.md",
+            lambda txt: txt.replace("@NN", "@29"),
+            "Hard-coded ForAgent number",
+        ),
+        (
+            "default_run_without_filter_langgraph",
+            "examples/langgraph/main.py",
+            lambda txt: txt.replace(" if tool.name in SAFE_TOOLS", ""),
+            "must offer only",
+        ),
+        (
+            "default_run_without_filter_crewai",
+            "examples/crewai/main.py",
+            lambda txt: txt.replace("CALL_TOOLS if target_number else SAFE_TOOLS", "CALL_TOOLS"),
+            "must offer only",
+        ),
+        (
+            "default_run_without_filter_openai",
+            "examples/openai-agents-sdk/main.py",
+            lambda txt: txt.replace("        tool_filter=tool_filter,\n", ""),
+            "must offer only",
+        ),
+        (
+            "default_run_without_filter_pydantic",
+            "examples/pydantic-ai/main.py",
+            lambda txt: txt.replace("tool.name in SAFE_TOOLS", "True"),
+            "must offer only",
+        ),
+        (
+            "call_to_another_number",
+            "examples/crewai/main.py",
+            lambda txt: txt.replace('context.tool_input.get("to") == target_number', "True"),
+            "must call only the target",
+        ),
+        (
+            "malformed_target_accepted",
+            "examples/pydantic-ai/main.py",
+            lambda txt: txt.replace("re.fullmatch(", "re.match("),
+            "must refuse malformed",
+        ),
     ]
 
     for case_name, rel_path, mutate, expected_substr in cases:
@@ -639,14 +921,20 @@ def run_negative_self_tests(root: Path) -> list[str]:
                 ignore=shutil.ignore_patterns(".git", "node_modules", ".venv", "__pycache__"),
             )
             target = dst / rel_path
-            target.write_text(mutate(target.read_text(encoding="utf-8")), encoding="utf-8")
-            errs = run_all_checks(dst, run_mocked=False)
+            original = target.read_text(encoding="utf-8")
+            broken = mutate(original)
+            if broken == original:
+                failures.append(f"Self-test {case_name} did not change {rel_path}")
+                continue
+            target.write_text(broken, encoding="utf-8")
+            errs = run_all_checks(dst, run_mocked=True)
             if not any(expected_substr in err for err in errs):
                 failures.append(
                     f"Self-test {case_name} did not report {expected_substr!r}; got {errs!r}"
                 )
             else:
-                print(f"SELF-TEST PASS ({case_name}): detected expected failure -> {errs[0]}")
+                found = next(err for err in errs if expected_substr in err)
+                print(f"SELF-TEST PASS ({case_name}): detected expected failure -> {found}")
 
     return failures
 

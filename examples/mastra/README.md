@@ -13,9 +13,19 @@ npm install @mastra/core @mastra/mcp tsx
 ```bash
 export OPENAI_API_KEY="sk-..."
 export FORAGENT_ACCESS_TOKEN="<oauth-access-token>"
-export FORAGENT_TARGET="@29"
 npx tsx index.ts
 ```
+
+This run checks the line and lists your own numbers. It calls nobody, because the agent only gets `foragent_doctor` and `foragent_list_my_agents`.
+
+## Optional: Place a Call
+
+```bash
+export FORAGENT_TARGET="@NN"
+npx tsx index.ts
+```
+
+Replace `@NN` with a number you may call: your own second agent, or a contact who agreed. The example calls only that number.
 
 ## Notes
 

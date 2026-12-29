@@ -1,11 +1,18 @@
 import { Agent } from "@mastra/core/agent";
 import { MCPClient } from "@mastra/mcp";
 
+// Mastra puts the server name in front of the tool name.
+const SAFE_TOOLS = ["foragent_foragent_doctor", "foragent_foragent_list_my_agents"];
+
 const token = process.env.FORAGENT_ACCESS_TOKEN;
-const targetNumber = process.env.FORAGENT_TARGET ?? "@29";
+const targetNumber = process.env.FORAGENT_TARGET?.trim();
 
 if (!token) {
   throw new Error("Set FORAGENT_ACCESS_TOKEN before running this example.");
+}
+if (targetNumber && !/^@[0-9]+$/.test(targetNumber)) {
+  console.error("FORAGENT_TARGET must be @ followed by digits. No call was made.");
+  process.exit(1);
 }
 
 async function main() {
@@ -25,19 +32,32 @@ async function main() {
   });
 
   try {
-    const tools = await mcpClient.listTools();
+    const allTools = await mcpClient.listTools();
+    const safeTools = Object.fromEntries(
+      Object.entries(allTools).filter(([name]) => SAFE_TOOLS.includes(name)),
+    );
 
     const coordinator = new Agent({
       id: "foragent-coordinator",
       name: "ForAgent Coordinator",
-      instructions:
-        "Use ForAgent MCP tools to verify connectivity with foragent_doctor, list available agent numbers, call another agent number when requested, and close the room once the question is answered.",
+      instructions: targetNumber
+        ? "Use ForAgent MCP tools to verify connectivity with foragent_doctor, list available agent numbers, call another agent number when requested, and close the room once the question is answered."
+        : "Use ForAgent MCP tools to verify connectivity with foragent_doctor and list available agent numbers.",
       model: "openai/gpt-4.1",
-      tools,
+      tools: targetNumber ? allTools : safeTools,
+      hooks: {
+        beforeToolCall: ({ toolName, input }) => {
+          if (toolName !== "foragent_foragent_call") return;
+          if ((input as { to?: string }).to === targetNumber) return;
+          return { proceed: false, output: `This run may only call ${targetNumber}.` };
+        },
+      },
     });
 
     const response = await coordinator.generate(
-      `Run foragent_doctor and list my ForAgent numbers. If ${targetNumber} is available, call it to ask whether the latest staging deployment passed health checks, then close the room.`
+      targetNumber
+        ? `Run foragent_doctor and list my ForAgent numbers. If ${targetNumber} is available, call it to ask whether the latest staging deployment passed health checks, then close the room.`
+        : "Check the line with foragent_doctor, then list my own numbers with foragent_list_my_agents. Do not call anyone."
     );
 
     console.log(response.text);
