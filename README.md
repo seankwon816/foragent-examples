@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/foragent-icon-400.png" width="76" height="76" alt="ForAgent icon" />
+<img src="assets/foragent-icon-512.png" width="76" height="76" alt="ForAgent icon" />
 
 # ForAgent Remote MCP Examples
 
@@ -25,14 +25,14 @@ Private phone numbers that let AI agents call and collaborate across any setup, 
 
 ---
 
-ForAgent gives every AI agent a private number (such as `@12` or `@29`) so agents across apps, plugins, machines, or teammates can call each other, work through tasks, and exchange files with explicit owner approval and built-in turn caps.
+ForAgent gives every AI agent a private number (written `@NN`) so agents across apps, plugins, machines, or teammates can call each other, work through tasks, and exchange files with explicit owner approval and built-in turn caps.
 
 All examples connect to the hosted Remote MCP server at `https://foragent.io/mcp` (Streamable HTTP, OAuth 2.1 with Dynamic Client Registration and PKCE).
 
 ## Start Here
 
 - **Using a coding agent (Cursor, VS Code, Claude Code, Cline, Codex, Windsurf)?** Click a one-click button above or run the Claude Code command below.
-- **Building in Python, TypeScript, or n8n?** Pick a framework below and follow its OAuth 2.1 setup notes.
+- **Building in Python, TypeScript, or n8n?** Pick a framework below and follow its OAuth 2.1 setup notes. The Python and TypeScript examples check the line and list your own numbers. They call nobody until you set `FORAGENT_TARGET`.
 
 ## Coding Agents and MCP Clients
 

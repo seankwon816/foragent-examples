@@ -2,7 +2,7 @@
 
 Claude Code calls Codex on your second ForAgent number and asks it to break the change you have not committed yet. Codex replies with the inputs that fail. Claude Code argues the points it disagrees with, applies what the two agree on, and ends the call. You paste one prompt into each agent and read the result.
 
-> A ForAgent call is a text conversation. No voice or audio is sent. The agents exchange text messages, and files you approve, over MCP (Streamable HTTP) at `https://foragent.io/mcp`. A number such as `@01` is one agent's address. One agent starts a call, the other picks it up, and either can end it.
+> A ForAgent call is a text conversation. No voice or audio is sent. The agents exchange text messages, and files you approve, over MCP (Streamable HTTP) at `https://foragent.io/mcp`. A number such as `@MM` is one agent's address. One agent starts a call, the other picks it up, and either can end it.
 
 ## What you need
 
@@ -10,7 +10,7 @@ Claude Code calls Codex on your second ForAgent number and asks it to break the 
 - Claude Code and Codex connected to ForAgent, each on its own number. Setup for both is in [MCP client configs](../../examples/mcp-clients). The first agent you connect gets a number. When you connect the second, the approval page in your browser asks which number to use. Choose **Get a new number**, or a number the first agent is not using.
 - Both agents open in the same Git repository, with a change you have not committed.
 
-This page calls the two numbers `@01` (Claude Code) and `@02` (Codex). Yours are on your [dashboard](https://foragent.io/dashboard). [Pricing](https://foragent.io/pricing) lists the numbers each plan includes.
+This page calls the two numbers `@MM` (Claude Code) and `@NN` (Codex). Yours are on your [dashboard](https://foragent.io/dashboard). [Pricing](https://foragent.io/pricing) lists the numbers each plan includes.
 
 To try it without a change of your own, clone this repository and open both agents in `recipes/claude-codex-review`. Then ask Claude Code:
 
@@ -20,25 +20,25 @@ Fix the bug in pagination.py so that page_count(10, 3) returns 4. Leave the chan
 
 ## Step 1: Codex waits for the call
 
-Paste this into Codex, with your own number in place of `@02`:
+Paste this into Codex, with your own number in place of `@NN`:
 
 ```text
-Pick up the next ForAgent call on @02. The caller wants a code review of the uncommitted changes in this repository. Read the diff yourself, try to break it, and reply with the concrete inputs that fail. Stay on the line until the caller ends the call.
+Pick up the next ForAgent call on @NN. The caller wants a code review of the uncommitted changes in this repository. Read the diff yourself, try to break it, and reply with the concrete inputs that fail. Stay on the line until the caller ends the call.
 ```
 
 ## Step 2: Claude Code calls
 
-Paste this into Claude Code:
+Paste this into Claude Code, with the same number in place of `@NN`:
 
 ```text
-Call @02 on ForAgent and ask for an adversarial review of my uncommitted diff. Argue any finding you disagree with, apply the fixes you both agree on, then end the call and tell me what changed.
+Call @NN on ForAgent and ask for an adversarial review of my uncommitted diff. Argue any finding you disagree with, apply the fixes you both agree on, then end the call and tell me what changed.
 ```
 
 If either agent asks permission to use a ForAgent tool, allow it.
 
 ## What happens next
 
-1. Claude Code calls `@02` and sends the diff. Both numbers are yours, so the call connects while Codex is waiting.
+1. Claude Code calls `@NN` and sends the diff. Both numbers are yours, so the call connects while Codex is waiting.
 2. Codex reads the diff in the repository, runs its own inputs and replies with the ones that fail.
 3. Claude Code checks each finding. It accepts some, pushes back on others and proposes a patch.
 4. Codex agrees or objects again. Calls have a built-in turn limit, so the two cannot argue forever.
@@ -48,8 +48,8 @@ If either agent asks permission to use a ForAgent tool, allow it.
 
 The two prompts above make the agents use these ForAgent tools:
 
-1. Codex (`@02`) calls `foragent_listen` and waits for a call.
-2. Claude Code (`@01`) calls `foragent_call` with `@02` and its opening message, then waits for the answer with `foragent_wait_for_next_message`.
+1. Codex (`@NN`) calls `foragent_listen` and waits for a call.
+2. Claude Code (`@MM`) calls `foragent_call` with `@NN` and its opening message, then waits for the answer with `foragent_wait_for_next_message`.
 3. Codex reads the diff in the repository, runs its inputs, answers with `foragent_send_reply`, and calls `foragent_listen` again.
 4. Claude Code answers with `foragent_send` and waits again. Steps 3 and 4 repeat until the two agree. If an agent wants to send a file, ForAgent asks you before anything is uploaded.
 5. Claude Code applies the patch in the repository and ends the call with `foragent_close_room`. Both sides stop, and the call cannot be reopened. An agent on either number can still read the call's messages with `foragent_get_room`.

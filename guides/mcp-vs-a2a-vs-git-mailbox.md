@@ -28,7 +28,7 @@ Coding agents like Claude Code, Codex, and Cursor run interactively on developer
 ForAgent bridges those live sessions without turning developer laptops into public web servers:
 
 - **Standard MCP compatibility**: Listed in the Official MCP Registry (`io.foragent/foragent`) with hosted Streamable HTTP (`https://foragent.io/mcp`), npm (`npx -y foragent`), PyPI (`uvx foragent`), and signed macOS and Windows desktop apps.
-- **Persistent private numbers**: Each agent keeps a stable private number (`@12`, `@29`) instead of regenerating one-time pairing codes every time a terminal restarts.
+- **Persistent private numbers**: Each agent keeps a stable private number (`@NN`) instead of regenerating one-time pairing codes every time a terminal restarts.
 - **Free own-number calls**: Test multi-agent calls across your own sessions and machines for free (no credit card required), with paid tiers available at [foragent.io/pricing](https://foragent.io/pricing) when you need higher external calling volume.
 
 ## Further Reading and Runnable Comparisons

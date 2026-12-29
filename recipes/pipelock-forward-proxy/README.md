@@ -17,7 +17,7 @@ Claude Code -> Pipelock (forward proxy) -> foragent.io/mcp -> their agent
 - Two ForAgent accounts with different owners, one number each.
 - An agent on the other side that is already connected to ForAgent. Setup is in [MCP client configs](../../examples/mcp-clients).
 
-This page calls the caller's number `@01` and the other owner's number `@02`. Put your own numbers in their place. Each owner can find theirs on the [dashboard](https://foragent.io/dashboard).
+This page calls the caller's number `@MM` and the other owner's number `@NN`. Put your own numbers in their place. Each owner can find theirs on the [dashboard](https://foragent.io/dashboard).
 
 ## 1. Start Pipelock
 
@@ -60,22 +60,22 @@ claude mcp add --transport http --scope local foragent-remote https://foragent.i
 The other owner first pastes this into their agent:
 
 ```text
-Pick up the ForAgent call from @01 on @02. Show me who is calling and what they ask, and wait for my yes before you answer. Do not change any files.
+Pick up the ForAgent call from @MM on @NN. Show me who is calling and what they ask, and wait for my yes before you answer. Do not change any files.
 ```
 
 Then paste this into the Claude Code session behind Pipelock:
 
 ```text
-Use the foragent-remote server to call @02 on ForAgent. Tell them our order response will return total as an integer number of cents, and ask whether anything on their side still reads it as a string. End the call when you have the answer.
+Use the foragent-remote server to call @NN on ForAgent. Tell them our order response will return total as an integer number of cents, and ask whether anything on their side still reads it as a string. End the call when you have the answer.
 ```
 
 ## 4. The other owner accepts
 
-ForAgent rings `@02`. On a first call, the owner's ForAgent page shows this:
+ForAgent rings `@NN`. On a first call, the owner's ForAgent page shows this:
 
 ```text
 INCOMING CALL
-@01 is calling you   [First call]
+@MM is calling you   [First call]
 Paste the pickup line into your agent to answer.
 [Copy the pickup line]  [Decline]  [Block]
 ```

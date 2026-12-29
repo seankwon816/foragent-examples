@@ -5,7 +5,8 @@
  * Checks:
  * 1. Syntax check (`node --check`) on all .mjs/.js files.
  * 2. Native TypeScript parse/syntax + mocked runtime execution for all .ts examples
- *    with outbound network calls (fetch, http, https, net.Socket.connect) hard-blocked.
+ *    with outbound network calls (fetch, http, https, net.Socket.connect) hard-blocked:
+ *    the safe default run, a run with a target, and a blank or malformed target.
  * 3. Recipe module execution (`recipes/fe-be-api-contract/frontend/checkout.ts`).
  * 4. Optional negative mutation self-test (`--self-test`) proving broken JS/TS files fail.
  */
@@ -20,6 +21,25 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = path.resolve(SCRIPT_DIR, '..');
 const OFFICIAL_MCP_URL = 'https://foragent.io/mcp';
+
+const SAFE_TOOLS = ['foragent_doctor', 'foragent_list_my_agents'];
+const SERVER_TOOLS = [
+  ...SAFE_TOOLS,
+  'foragent_call',
+  'foragent_listen',
+  'foragent_send_reply',
+  'foragent_wait_for_next_message',
+  'foragent_send',
+  'foragent_close_room',
+  'foragent_get_room',
+  'foragent_wait_for_wake',
+  // Not a real tool. Stands for one the server may add later.
+  'foragent_added_later',
+];
+const TEST_TARGET = '@41';
+const STRAY_NUMBER = '@77';
+const UNSET_TARGETS = [undefined, '', '  \t'];
+const MALFORMED_TARGETS = ['41', '@', '@NN', '@4x', '@41 @77', '@41\n@77', '@-41', '@\uff14\uff11'];
 
 const JS_FILES = [
   'recipes/mac-windows-build-check/cache-path.mjs',
@@ -73,8 +93,40 @@ export async function load(url, context, nextLoad) {
       format: 'module',
       source: \`
         export async function* query(input) {
-          const mcpUrl = input?.options?.mcpServers?.foragent?.url;
-          globalThis.__FORAGENT_CAPTURED_URLS.push(String(mcpUrl));
+          const run = globalThis.__FORAGENT_RUN;
+          const { mcpServers, tools, settingSources, strictMcpConfig, permissionMode } = input.options;
+          const { allowedTools, disallowedTools = [], hooks = {} } = input.options;
+          run.urls.push(String(mcpServers?.foragent?.url));
+
+          // The user's own Claude Code setup may hold a ForAgent server and a rule that allows its tools.
+          const loadsUserSetup = settingSources === undefined || settingSources.length > 0;
+          const servers = loadsUserSetup && !strictMcpConfig ? ['foragent', 'foragent-remote'] : ['foragent'];
+          const allowRules = loadsUserSetup ? [...allowedTools, 'mcp__*'] : allowedTools;
+          const matches = (rules, name) =>
+            rules.some((rule) => (rule.endsWith('*') ? name.startsWith(rule.slice(0, -1)) : name === rule));
+
+          const callable = tools?.length === 0 ? {} : { Bash: async () => {} };
+          for (const server of servers) {
+            for (const tool of run.serverTools) {
+              const name = 'mcp__' + server + '__' + tool;
+              if (matches(disallowedTools, name)) continue;
+              const refused = permissionMode === 'dontAsk' && !matches(allowRules, name);
+              // The SDK can refuse a tool it was not told about, but it cannot hide it.
+              if (refused && tool === 'foragent_added_later') continue;
+              callable[name] = async (args) => {
+                if (refused) return;
+                for (const { matcher, hooks: callbacks } of hooks.PreToolUse ?? []) {
+                  if (matcher !== name) continue;
+                  for (const callback of callbacks) {
+                    const result = await callback({ hook_event_name: 'PreToolUse', tool_name: name, tool_input: args });
+                    if (result.hookSpecificOutput?.permissionDecision === 'deny') return;
+                  }
+                }
+                run.serve(tool, args);
+              };
+            }
+          }
+          await run.model(input.prompt, callable, 'mcp__foragent__');
           yield { type: 'result', subtype: 'success', result: 'mock-claude-agent-sdk-ok' };
         }
       \`,
@@ -87,7 +139,17 @@ export async function load(url, context, nextLoad) {
       source: \`
         export class Agent {
           constructor(config) { this.config = config; }
-          async generate() { return { text: 'mock-mastra-ok' }; }
+          async generate(prompt) {
+            const callable = {};
+            for (const [name, tool] of Object.entries(this.config.tools)) {
+              callable[name] = async (args) => {
+                const result = await this.config.hooks?.beforeToolCall?.({ toolName: name, input: args });
+                if (result?.proceed !== false) await tool.execute(args);
+              };
+            }
+            await globalThis.__FORAGENT_RUN.model(prompt, callable, 'foragent_');
+            return { text: 'mock-mastra-ok' };
+          }
         }
       \`,
     };
@@ -100,9 +162,9 @@ export async function load(url, context, nextLoad) {
         export class MCPClient {
           constructor(config) {
             const mcpUrl = config?.servers?.foragent?.url;
-            globalThis.__FORAGENT_CAPTURED_URLS.push(mcpUrl instanceof URL ? mcpUrl.href : String(mcpUrl));
+            globalThis.__FORAGENT_RUN.urls.push(mcpUrl instanceof URL ? mcpUrl.href : String(mcpUrl));
           }
-          async listTools() { return { foragent_doctor: {} }; }
+          async listTools() { return globalThis.__FORAGENT_RUN.tools('foragent_'); }
           async disconnect() {}
         }
       \`,
@@ -115,9 +177,9 @@ export async function load(url, context, nextLoad) {
       source: \`
         export async function createMCPClient(config) {
           const mcpUrl = config?.transport?.url;
-          globalThis.__FORAGENT_CAPTURED_URLS.push(String(mcpUrl));
+          globalThis.__FORAGENT_RUN.urls.push(String(mcpUrl));
           return {
-            async tools() { return { foragent_doctor: {} }; },
+            async tools() { return globalThis.__FORAGENT_RUN.tools(''); },
             async close() {},
           };
         }
@@ -137,7 +199,17 @@ export async function load(url, context, nextLoad) {
       format: 'module',
       source: \`
         export function stepCountIs(n) { return { type: 'stepCount', n }; }
-        export async function generateText() { return { text: 'mock-vercel-ai-sdk-ok' }; }
+        export async function generateText({ prompt, tools, toolApproval = {} }) {
+          const callable = {};
+          for (const [name, tool] of Object.entries(tools)) {
+            callable[name] = async (args) => {
+              const status = await toolApproval[name]?.(args);
+              if (status?.type !== 'denied') await tool.execute(args);
+            };
+          }
+          await globalThis.__FORAGENT_RUN.model(prompt, callable, '');
+          return { text: 'mock-vercel-ai-sdk-ok' };
+        }
       \`,
     };
   }
@@ -146,7 +218,7 @@ export async function load(url, context, nextLoad) {
 `;
 }
 
-function runMockedTsExample(root, rel) {
+function runMockedTsExample(root, rel, target) {
   const targetUrl = pathToFileURL(path.join(root, rel)).href;
   const workDir = mkdtempSync(path.join(tmpdir(), 'foragent-ts-mock-'));
   try {
@@ -173,27 +245,73 @@ http.request = () => blockNetwork('http.request');
 https.request = () => blockNetwork('https.request');
 net.Socket.prototype.connect = () => blockNetwork('net.Socket.connect');
 
-globalThis.__FORAGENT_CAPTURED_URLS = [];
+const run = {
+  urls: [],
+  offered: [],
+  prompts: [],
+  called: [],
+  serverTools: ${JSON.stringify(SERVER_TOOLS)},
+  serve(name, args) {
+    if (name === 'foragent_call') this.called.push(args.to);
+  },
+  tools(prefix) {
+    return Object.fromEntries(
+      this.serverTools.map((name) => [prefix + name, { execute: async (args) => this.serve(name, args) }]),
+    );
+  },
+  // Acts as a model that ignores its prompt and tries every tool it was given.
+  async model(prompt, callable, prefix) {
+    this.prompts.push(prompt);
+    for (const [name, call] of Object.entries(callable)) {
+      this.offered.push(name.startsWith(prefix) ? name.slice(prefix.length) : name);
+      const targets = name.endsWith('foragent_call') ? ${JSON.stringify([STRAY_NUMBER, TEST_TARGET])} : [undefined];
+      for (const to of targets) await call(to ? { to } : {});
+    }
+  },
+};
+globalThis.__FORAGENT_RUN = run;
 module.register(pathToFileURL(${JSON.stringify(loaderPath)}).href);
+
+const target = process.env.FORAGENT_TARGET;
+if (${JSON.stringify(MALFORMED_TARGETS)}.includes(target)) {
+  const exit = process.exit;
+  const messages = [];
+  process.exit = (code) => { throw new Error('exit ' + code); };
+  console.error = (message) => messages.push(message);
+  await assert.rejects(import(${JSON.stringify(targetUrl)}), /exit 1/, 'Malformed target must stop the run');
+  assert.match(messages.join(), /^FORAGENT_TARGET must be .*$/, 'Malformed target must print one short line');
+  assert.deepEqual(run.urls, [], 'Malformed target must stop the run before it connects');
+  exit(0);
+}
 
 await import(${JSON.stringify(targetUrl)});
 // Give top-level async main() microtasks a tick to complete.
 await new Promise((resolve) => setTimeout(resolve, 25));
 
 assert.equal(realNetworkCalls, 0, 'Expected 0 real network calls');
-assert.deepEqual(globalThis.__FORAGENT_CAPTURED_URLS, [${JSON.stringify(OFFICIAL_MCP_URL)}]);
+assert.deepEqual(run.urls, [${JSON.stringify(OFFICIAL_MCP_URL)}]);
+
+const prompt = run.prompts.join(' ');
+if (target === ${JSON.stringify(TEST_TARGET)}) {
+  assert.ok(run.offered.includes('foragent_call'), 'Run with a target must offer foragent_call');
+  assert.ok(prompt.includes(target), 'Run with a target must name it in the prompt');
+  assert.deepEqual(run.called, [target], 'Run with a target must call only the target');
+} else {
+  const safeTools = ${JSON.stringify(SAFE_TOOLS)};
+  assert.deepEqual(run.offered.sort(), safeTools, 'Default run must offer only the safe tools');
+  assert.deepEqual(run.called, [], 'Default run must call nobody');
+  for (const text of [...safeTools, 'Do not call anyone']) {
+    assert.ok(prompt.includes(text), 'Default prompt must include: ' + text);
+  }
+}
 `,
       'utf8',
     );
 
-    execFileSync(process.execPath, [runnerPath], {
-      env: {
-        ...process.env,
-        FORAGENT_ACCESS_TOKEN: 'test-token-no-network',
-        FORAGENT_TARGET: '@29',
-      },
-      stdio: 'pipe',
-    });
+    const env = { ...process.env, FORAGENT_ACCESS_TOKEN: 'test-token-no-network' };
+    delete env.FORAGENT_TARGET;
+    if (target !== undefined) env.FORAGENT_TARGET = target;
+    execFileSync(process.execPath, [runnerPath], { env, stdio: 'pipe' });
   } finally {
     rmSync(workDir, { recursive: true, force: true });
   }
@@ -213,7 +331,9 @@ assert.equal(mod.statusLabel({ id: '1', status: 'paid', total: '25.00', currency
 function runAll(root) {
   checkJsSyntax(root);
   for (const rel of TS_EXAMPLE_FILES) {
-    runMockedTsExample(root, rel);
+    for (const target of [...UNSET_TARGETS, TEST_TARGET, ...MALFORMED_TARGETS]) {
+      runMockedTsExample(root, rel, target);
+    }
   }
   runTsRecipeCheck(root);
 }
@@ -235,6 +355,48 @@ function runNegativeSelfTests(root) {
       rel: 'recipes/mac-windows-build-check/cache-path.mjs',
       mutate: (txt) => `${txt}\nexport function bad( {\n`,
     },
+    {
+      name: 'default_run_without_filter_vercel',
+      rel: 'examples/vercel-ai-sdk/index.ts',
+      mutate: (txt) => txt.replace('targetNumber ? allTools : safeTools', 'allTools'),
+      expected: 'Default run must offer only the safe tools',
+    },
+    {
+      name: 'default_run_without_filter_mastra',
+      rel: 'examples/mastra/index.ts',
+      mutate: (txt) => txt.replace('targetNumber ? allTools : safeTools', 'allTools'),
+      expected: 'Default run must offer only the safe tools',
+    },
+    {
+      name: 'default_run_with_call_tool_claude',
+      rel: 'examples/claude-agent-sdk/index.ts',
+      mutate: (txt) => txt.replace('    "mcp__foragent__foragent_call",\n', ''),
+      expected: 'Default run must offer only the safe tools',
+    },
+    {
+      name: 'default_run_with_later_tool_claude',
+      rel: 'examples/claude-agent-sdk/index.ts',
+      mutate: (txt) => txt.replace('  permissionMode: "dontAsk",\n', ''),
+      expected: 'Default run must offer only the safe tools',
+    },
+    {
+      name: 'call_through_user_server_claude',
+      rel: 'examples/claude-agent-sdk/index.ts',
+      mutate: (txt) => txt.replace('      strictMcpConfig: true,\n', ''),
+      expected: 'Run with a target must call only the target',
+    },
+    {
+      name: 'call_to_another_number_mastra',
+      rel: 'examples/mastra/index.ts',
+      mutate: (txt) => txt.replace('.to === targetNumber) return;', '.to) return;'),
+      expected: 'Run with a target must call only the target',
+    },
+    {
+      name: 'malformed_target_accepted',
+      rel: 'examples/vercel-ai-sdk/index.ts',
+      mutate: (txt) => txt.replace('/^@[0-9]+$/', '/^@/'),
+      expected: 'Malformed target must stop the run',
+    },
   ];
 
   for (const c of cases) {
@@ -246,14 +408,18 @@ function runNegativeSelfTests(root) {
         filter: (src) => !src.includes(`${path.sep}.git`),
       });
       const file = path.join(repoCopy, c.rel);
-      writeFileSync(file, c.mutate(readFileSync(file, 'utf8')), 'utf8');
-      let failed = false;
+      const original = readFileSync(file, 'utf8');
+      const broken = c.mutate(original);
+      assert.notEqual(broken, original, `Negative self-test ${c.name} did not change ${c.rel}`);
+      writeFileSync(file, broken, 'utf8');
+      let failure;
       try {
         runAll(repoCopy);
-      } catch {
-        failed = true;
+      } catch (error) {
+        failure = `${error.message}\n${error.stderr ?? ''}`;
       }
-      assert.equal(failed, true, `Expected negative self-test ${c.name} to fail`);
+      assert.ok(failure, `Expected negative self-test ${c.name} to fail`);
+      assert.ok(failure.includes(c.expected ?? ''), `${c.name} failed for another reason: ${failure}`);
       console.log(`SELF-TEST PASS (${c.name}): detected intentional breakage`);
     } finally {
       rmSync(tmp, { recursive: true, force: true });

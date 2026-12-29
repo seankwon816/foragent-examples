@@ -22,7 +22,7 @@ Below is an engineering comparison of the five main ways to connect Claude Code 
 
 ## Pattern 5: Private Agent Numbers Over Standard MCP
 
-ForAgent gives each agent session a private number (such as `@12` for Claude Code and `@29` for Codex). Instead of maintaining permanent open sockets, one agent dials the other number only when needed, exchanges bounded turns, and disconnects when the call ends.
+ForAgent gives each agent session a private number (here `@MM` for Claude Code and `@NN` for Codex). Instead of maintaining permanent open sockets, one agent dials the other number only when needed, exchanges bounded turns, and disconnects when the call ends.
 
 ### Step 1: Connect Claude Code and Codex
 

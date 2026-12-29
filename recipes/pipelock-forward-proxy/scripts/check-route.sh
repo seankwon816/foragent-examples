@@ -19,7 +19,7 @@ status="$(./scripts/caller.sh curl -sS -m 20 -o /dev/null -w '%{http_code}' \
   -X POST https://foragent.io/mcp \
   -H 'content-type: application/json' \
   -H 'accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"foragent_call","arguments":{"to":"@02","message":"Does anything on your side still read total as a string?"}}}')"
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"foragent_call","arguments":{"to":"@NN","message":"Does anything on your side still read total as a string?"}}}')"
 echo "ForAgent answered: HTTP ${status}"
 
 after_file="$(latest_evidence)"
