@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/foragent-icon-400.png" width="76" height="76" alt="ForAgent icon" />
+<img src="assets/foragent-icon-512.png" width="76" height="76" alt="ForAgent icon" />
 
 # ForAgent Remote MCP Examples
 

@@ -7,9 +7,10 @@ Checks:
 3. Markdown relative links and local heading anchors across all docs.
 4. Official ForAgent service URLs (https://foragent.io / https://foragent.io/mcp).
 5. No hard-coded ForAgent number in any example, recipe, guide or README.
-6. Mocked Python example execution with hard outbound socket blocking (0 live calls):
+6. The current ForAgent icon, and no price or call limit in a page: both change on foragent.io first.
+7. Mocked Python example execution with hard outbound socket blocking (0 live calls):
    the safe default run, a run with a target, and a blank or malformed target.
-7. Negative mutation self-test proving broken files fail loudly (--self-test).
+8. Negative mutation self-test proving broken files fail loudly (--self-test).
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import asyncio
 import contextlib
 import copy
 import functools
+import hashlib
 import importlib.util
 import io
 import json
@@ -38,6 +40,7 @@ import base64
 import yaml
 
 
+CURRENT_ICON_SHA256 = "7934644f9b92c853b70f2d8fe9ad9483cd9d3f6b1a165582174b2b07913718b2"
 OFFICIAL_MCP_URL = "https://foragent.io/mcp"
 OFFICIAL_HOST = "foragent.io"
 EXPECTED_EXAMPLES = [
@@ -406,6 +409,22 @@ class MockRun:
             targets = [STRAY_NUMBER, TEST_TARGET] if name == "foragent_call" else [None]
             for to in targets:
                 await tools[name]({"to": to} if to else {})
+
+
+def check_icon_and_static_copy(root: Path, errors: list[str]) -> None:
+    for icon in sorted((root / "assets").glob("*icon*")):
+        if hashlib.sha256(icon.read_bytes()).hexdigest() != CURRENT_ICON_SHA256:
+            errors.append(f"Not the current ForAgent icon: assets/{icon.name}")
+    stale_re = re.compile(
+        r"\$\s?[0-9]|\b[0-9]+ (?:\w+ )?calls? (?:a|per) (?:day|week|month)\b", re.IGNORECASE
+    )
+    for path in iter_repo_files(root):
+        if path.suffix != ".md":
+            continue
+        for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            if stale_re.search(line):
+                rel = path.relative_to(root).as_posix()
+                errors.append(f"Price or call limit in {rel}:{line_no} (link to foragent.io/pricing)")
 
 
 def check_mocked_run(rel: str, target: str | None, run: MockRun, errors: list[str]) -> None:
@@ -816,6 +835,7 @@ def run_all_checks(root: Path, *, run_mocked: bool = False) -> list[str]:
     check_markdown_links(root, errors)
     check_official_service_urls(root, errors)
     check_no_hard_coded_numbers(root, errors)
+    check_icon_and_static_copy(root, errors)
     if run_mocked:
         run_mocked_python_examples(root, errors)
     return errors
@@ -867,6 +887,24 @@ def run_negative_self_tests(root: Path) -> list[str]:
             "examples/mastra/index.ts",
             lambda txt: txt.replace("FORAGENT_TARGET?.trim()", 'FORAGENT_TARGET ?? "@29"'),
             "Hard-coded ForAgent number",
+        ),
+        (
+            "retired_icon",
+            "assets/foragent-icon-512.png",
+            lambda txt: txt + "x",
+            "Not the current ForAgent icon",
+        ),
+        (
+            "price_in_readme",
+            "README.md",
+            lambda txt: txt + "\nPro is $9.99.\n",
+            "Price or call limit",
+        ),
+        (
+            "call_limit_in_guide",
+            "llms-install.md",
+            lambda txt: txt + "\nFree has 30 external calls a month.\n",
+            "Price or call limit",
         ),
         (
             "hard_coded_number_readme",
@@ -921,12 +959,13 @@ def run_negative_self_tests(root: Path) -> list[str]:
                 ignore=shutil.ignore_patterns(".git", "node_modules", ".venv", "__pycache__"),
             )
             target = dst / rel_path
-            original = target.read_text(encoding="utf-8")
+            encoding = "latin-1" if target.suffix == ".png" else "utf-8"
+            original = target.read_text(encoding=encoding)
             broken = mutate(original)
             if broken == original:
                 failures.append(f"Self-test {case_name} did not change {rel_path}")
                 continue
-            target.write_text(broken, encoding="utf-8")
+            target.write_text(broken, encoding=encoding)
             errs = run_all_checks(dst, run_mocked=True)
             if not any(expected_substr in err for err in errs):
                 failures.append(
