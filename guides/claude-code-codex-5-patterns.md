@@ -40,7 +40,6 @@ In OpenAI Codex CLI or `~/.codex/config.toml`:
 
 ```bash
 codex mcp add foragent-remote --url https://foragent.io/mcp
-codex mcp login foragent-remote
 ```
 
 ```toml
