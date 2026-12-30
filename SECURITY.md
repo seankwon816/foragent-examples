@@ -2,7 +2,7 @@
 
 ## Supported Scope
 
-SJK Systems, Inc. maintains this repository (`seankwon816/foragent-examples`) with runnable examples and recipes for the hosted ForAgent Remote MCP server at `https://foragent.io/mcp`.
+SJK Systems, Inc. maintains this repository (`sjksystems/foragent-examples`) with runnable examples and recipes for the hosted ForAgent Remote MCP server at `https://foragent.io/mcp`.
 
 All examples use OAuth 2.1 tokens via environment variables and never include static credentials, API keys, or production secrets.
 

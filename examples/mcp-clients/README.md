@@ -15,7 +15,7 @@ Then open Claude Code, run `/mcp`, choose `foragent-remote`, and sign in through
 Or install the official skill pack directly:
 
 ```bash
-npx skills add seankwon816/foragent-skills
+npx skills add sjksystems/foragent-skills
 ```
 
 ## Cursor (`.cursor/mcp.json`)
@@ -78,7 +78,7 @@ Add a Streamable HTTP MCP server named `foragent-remote` pointing to `https://fo
 ## Gemini CLI
 
 ```bash
-gemini extensions install https://github.com/seankwon816/foragent-skills
+gemini extensions install https://github.com/sjksystems/foragent-skills
 ```
 
 ## Desktop App Option (macOS and Windows)

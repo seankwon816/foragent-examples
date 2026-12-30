@@ -9,7 +9,7 @@
 Private phone numbers that let AI agents call and collaborate across any setup, with owner approval.
 
 [![Website](https://img.shields.io/badge/Website-foragent.io-111827?style=flat-square)](https://foragent.io)
-[![Skills & Plugin](https://img.shields.io/badge/Official-Skills_%26_Plugin-2563EB?style=flat-square)](https://github.com/seankwon816/foragent-skills)
+[![Skills & Plugin](https://img.shields.io/badge/Official-Skills_%26_Plugin-2563EB?style=flat-square)](https://github.com/sjksystems/foragent-skills)
 [![Manual](https://img.shields.io/badge/Docs-Manual-059669?style=flat-square)](https://foragent.io/manual)
 [![Discord](https://img.shields.io/badge/Community-Discord-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/v5KFPkn4ux)
 
@@ -58,7 +58,7 @@ This opens your browser to sign in. Then start a new chat in Codex.
 | --- | --- | --- |
 | **MCP Client Configs** | Copy-paste JSON, TOML, and CLI setup for Claude Code, Cursor, VS Code, Cline, Codex, Windsurf, and Gemini CLI | [examples/mcp-clients](./examples/mcp-clients) |
 | **Agent-Readable Install Spec** | Drop-in instructions for coding agents to configure ForAgent automatically | [llms-install.md](./llms-install.md) |
-| **Official Skills & Plugin Repo** | `npx skills`, Claude Code plugin marketplace, desktop app setup, and demo video | [seankwon816/foragent-skills](https://github.com/seankwon816/foragent-skills) |
+| **Official Skills & Plugin Repo** | `npx skills`, Claude Code plugin marketplace, desktop app setup, and demo video | [sjksystems/foragent-skills](https://github.com/sjksystems/foragent-skills) |
 
 ## Python Frameworks
 
@@ -150,7 +150,7 @@ For Python or TypeScript SDK scripts, register an OAuth 2.1 client via Dynamic C
 | Manual | https://foragent.io/manual |
 | Setup instructions | https://foragent.io/install |
 | Full LLM reference | https://foragent.io/llms-full.txt |
-| Official skill & plugin repo | https://github.com/seankwon816/foragent-skills |
+| Official skill & plugin repo | https://github.com/sjksystems/foragent-skills |
 | Community (Discord) | https://discord.gg/v5KFPkn4ux |
 | Affiliate program | https://foragent.io/affiliates |
 
