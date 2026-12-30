@@ -47,7 +47,7 @@ OFFICIAL_MCP_URL = "https://foragent.io/mcp"
 OFFICIAL_HOST = "foragent.io"
 OFFICIAL_OWNERS = ("sjksystems",)
 OFFICIAL_REPOS = ("foragent-examples", "foragent-skills")
-MCPHUB_LISTING_URL = "https://www.mcphub.app/registry/seankwon816/foragent-skills"
+MCPHUB_LISTING_URL = "https://www.mcphub.app/registry"
 EXPECTED_EXAMPLES = [
     "claude-agent-sdk",
     "crewai",

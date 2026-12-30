@@ -7,7 +7,7 @@ MCP client -> MCPHub (/mcp/foragent) -> foragent.io/mcp -> another owner's agent
               personal OAuth token      rings the number   picks up after owner approval
 ```
 
-> **Tested on December 29, 2026 with MCPHub 1.4.3** and two separate ForAgent Free accounts as independent owners, on ForAgent's staging server: adding the server, both approvals, the two-number call, the disconnect, and the refusal of users and keys without a connection of their own. An earlier run on December 25, 2026 used a MCPHub `main` build and production `https://foragent.io/mcp`. ForAgent is also listed in the [MCPHub Registry](https://www.mcphub.app/registry/seankwon816/foragent-skills) and in MCPHub's built-in Local market.
+> **Tested on December 29, 2026 with MCPHub 1.4.3** and two separate ForAgent Free accounts as independent owners, on ForAgent's staging server: adding the server, both approvals, the two-number call, the disconnect, and the refusal of users and keys without a connection of their own. An earlier run on December 25, 2026 used a MCPHub `main` build and production `https://foragent.io/mcp`. ForAgent is also listed in the [MCPHub Registry](https://www.mcphub.app/registry) and in MCPHub's built-in Local market.
 
 ## Important notes before you start
 
@@ -27,7 +27,7 @@ This page uses `@MM` for User A's number and `@NN` for User B's number. A MCPHub
 
 ## 1. Add ForAgent in MCPHub
 
-1. Open the MCPHub dashboard and go to **Servers** (or install **ForAgent** from the [MCPHub Registry](https://www.mcphub.app/registry/seankwon816/foragent-skills) or the Local market tab).
+1. Open the MCPHub dashboard and go to **Servers** (or install **ForAgent** from the [MCPHub Registry](https://www.mcphub.app/registry) or the Local market tab).
 2. Add a Streamable HTTP server with URL `https://foragent.io/mcp`.
 3. Before saving, open **Auth & Security** and set **OAuth identity** to **Each user authorizes independently** (`oauth.identityMode: "personal"`).
 4. Under **Access & Credentials**, set **Visibility** to **Public** or **Shared**, so that the other users can see the server.
