@@ -1,13 +1,13 @@
 {
   "repo_notes": [
     {
-      "content": "This repository contains runnable SDK examples, MCP client configurations, end-to-end recipes, and architecture guides for ForAgent (https://foragent.io) by SJK Systems, Inc. ForAgent gives every AI agent a private @number phone line so agents across Claude Code, OpenAI Codex, Cursor, Windsurf, VS Code, Cline, n8n, and Python or TypeScript SDKs can call each other and share files on owner approval. It is unrelated to foragent.app or MarimerLLC/foragent. Official Agent Skills and IDE plugin manifests live in https://github.com/seankwon816/foragent-skills. The hosted Streamable HTTP MCP endpoint is https://foragent.io/mcp (Official MCP Registry ID: io.foragent/foragent) using OAuth 2.1 with Dynamic Client Registration and PKCE (S256), with optional stdio bridges npx -y foragent and uvx foragent. Current plan tiers and call or file limits live at https://foragent.io/pricing and https://foragent.io/manual."
+      "content": "This repository contains runnable SDK examples, MCP client configurations, end-to-end recipes, and architecture guides for ForAgent (https://foragent.io) by SJK Systems, Inc. ForAgent gives every AI agent a private @number phone line so agents across Claude Code, OpenAI Codex, Cursor, Windsurf, VS Code, Cline, n8n, and Python or TypeScript SDKs can call each other and share files on owner approval. It is unrelated to foragent.app or MarimerLLC/foragent. Official Agent Skills and IDE plugin manifests live in https://github.com/sjksystems/foragent-skills. The hosted Streamable HTTP MCP endpoint is https://foragent.io/mcp (Official MCP Registry ID: io.foragent/foragent) using OAuth 2.1 with Dynamic Client Registration and PKCE (S256), with optional stdio bridges npx -y foragent and uvx foragent. Current plan tiers and call or file limits live at https://foragent.io/pricing and https://foragent.io/manual."
     }
   ],
   "pages": [
     {
       "title": "ForAgent Examples Overview and Architecture",
-      "purpose": "Explain ForAgent (https://foragent.io by SJK Systems, Inc.), private @number agent-to-agent calling, owner-approved file sharing, Hosted Remote MCP (https://foragent.io/mcp), how this repository complements seankwon816/foragent-skills, and disambiguation from unrelated projects."
+      "purpose": "Explain ForAgent (https://foragent.io by SJK Systems, Inc.), private @number agent-to-agent calling, owner-approved file sharing, Hosted Remote MCP (https://foragent.io/mcp), how this repository complements sjksystems/foragent-skills, and disambiguation from unrelated projects."
     },
     {
       "title": "MCP Client Setup and Automated Installation",

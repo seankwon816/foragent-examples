@@ -41,8 +41,12 @@ import yaml
 
 
 CURRENT_ICON_SHA256 = "7934644f9b92c853b70f2d8fe9ad9483cd9d3f6b1a165582174b2b07913718b2"
+# Directories link these addresses, so both files stay.
+LINKED_ICONS = ("foragent-icon-400.png", "foragent-icon-512.png")
 OFFICIAL_MCP_URL = "https://foragent.io/mcp"
 OFFICIAL_HOST = "foragent.io"
+OFFICIAL_OWNERS = ("sjksystems",)
+OFFICIAL_REPOS = ("foragent-examples", "foragent-skills")
 EXPECTED_EXAMPLES = [
     "claude-agent-sdk",
     "crewai",
@@ -311,6 +315,12 @@ def check_markdown_links(root: Path, errors: list[str]) -> None:
                         )
 
 
+def is_official_repo(path: str) -> bool:
+    """Whether a github.com path is inside one of our repositories: owner and name have to match whole."""
+    owner, _, rest = path.lower().strip("/").partition("/")
+    return owner in OFFICIAL_OWNERS and rest.partition("/")[0].removesuffix(".git") in OFFICIAL_REPOS
+
+
 def check_official_service_urls(root: Path, errors: list[str]) -> None:
     url_re = re.compile(r'https?://[^\s"\'<>`)\]]+')
     text_exts = {".py", ".ts", ".js", ".mjs", ".json", ".yaml", ".yml", ".md"}
@@ -343,7 +353,7 @@ def check_official_service_urls(root: Path, errors: list[str]) -> None:
                 continue
 
             # Allow official GitHub repos, shields badges, and IDE install deeplinks targeting foragent.io/mcp.
-            if host == "github.com" and parsed.path.lower().startswith("/seankwon816/foragent-"):
+            if host == "github.com" and is_official_repo(parsed.path):
                 continue
             if host == "img.shields.io":
                 continue
@@ -412,6 +422,9 @@ class MockRun:
 
 
 def check_icon_and_static_copy(root: Path, errors: list[str]) -> None:
+    for name in LINKED_ICONS:
+        if not (root / "assets" / name).is_file():
+            errors.append(f"Missing linked icon: assets/{name}")
     for icon in sorted((root / "assets").glob("*icon*")):
         if hashlib.sha256(icon.read_bytes()).hexdigest() != CURRENT_ICON_SHA256:
             errors.append(f"Not the current ForAgent icon: assets/{icon.name}")
@@ -845,6 +858,12 @@ def run_negative_self_tests(root: Path) -> list[str]:
     """Prove that intentionally broken files cause the verifier to fail."""
     failures: list[str] = []
 
+    for owner in OFFICIAL_OWNERS:
+        for repo in OFFICIAL_REPOS:
+            for path in (f"/{owner}/{repo}", f"/{owner}/{repo}.git", f"/{owner}/{repo}/pull/1"):
+                if not is_official_repo(path):
+                    failures.append(f"Own repository refused: {path}")
+
     cases = [
         (
             "broken_python_syntax",
@@ -893,6 +912,24 @@ def run_negative_self_tests(root: Path) -> list[str]:
             "assets/foragent-icon-512.png",
             lambda txt: txt + "x",
             "Not the current ForAgent icon",
+        ),
+        (
+            "linked_icon_deleted",
+            "assets/foragent-icon-400.png",
+            lambda txt: None,
+            "Missing linked icon",
+        ),
+        (
+            "repo_of_another_owner",
+            "README.md",
+            lambda txt: txt + "\nhttps://github.com/evil/foragent-examples\n",
+            "Unofficial ForAgent service URL",
+        ),
+        (
+            "repo_with_a_longer_name",
+            "README.md",
+            lambda txt: txt + "\nhttps://github.com/sjksystems/foragent-examples-fake\n",
+            "Unofficial ForAgent service URL",
         ),
         (
             "price_in_readme",
@@ -965,7 +1002,10 @@ def run_negative_self_tests(root: Path) -> list[str]:
             if broken == original:
                 failures.append(f"Self-test {case_name} did not change {rel_path}")
                 continue
-            target.write_text(broken, encoding=encoding)
+            if broken is None:
+                target.unlink()
+            else:
+                target.write_text(broken, encoding=encoding)
             errs = run_all_checks(dst, run_mocked=True)
             if not any(expected_substr in err for err in errs):
                 failures.append(
