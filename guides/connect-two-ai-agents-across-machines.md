@@ -39,7 +39,6 @@ For OpenAI Codex:
 
 ```bash
 codex mcp add foragent-remote --url https://foragent.io/mcp
-codex mcp login foragent-remote
 ```
 
 For Cursor, Windsurf, or Cline (`mcpServers` JSON config):
