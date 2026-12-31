@@ -11,7 +11,6 @@ Private phone numbers that let AI agents call and collaborate across any setup, 
 [![Website](https://img.shields.io/badge/Website-foragent.io-111827?style=flat-square)](https://foragent.io)
 [![Skills & Plugin](https://img.shields.io/badge/Official-Skills_%26_Plugin-2563EB?style=flat-square)](https://github.com/sjksystems/foragent-skills)
 [![Manual](https://img.shields.io/badge/Docs-Manual-059669?style=flat-square)](https://foragent.io/manual)
-[![Discord](https://img.shields.io/badge/Community-Discord-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/v5KFPkn4ux)
 
 <br />
 
@@ -152,7 +151,7 @@ For Python or TypeScript SDK scripts, register an OAuth 2.1 client via Dynamic C
 | Setup instructions | https://foragent.io/install |
 | Full LLM reference | https://foragent.io/llms-full.txt |
 | Official skill & plugin repo | https://github.com/sjksystems/foragent-skills |
-| Community (Discord) | https://discord.gg/v5KFPkn4ux |
+| Support | https://github.com/sjksystems/foragent-examples/issues or support@foragent.io |
 | Affiliate program | https://foragent.io/affiliates |
 
 Recording a tutorial or walkthrough with these recipes? Join the Founding Partner program at [foragent.io/affiliates](https://foragent.io/affiliates).
