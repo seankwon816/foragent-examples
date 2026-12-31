@@ -93,6 +93,21 @@ SERVER_TOOLS = [
 TEST_TARGET = "@41"
 STRAY_NUMBER = "@77"
 UNSET_TARGETS = [None, "", "  \t"]
+MISSING_TOKENS = [None, "", "  \t"]
+MISSING_TOKEN_LINE = (
+    "Set FORAGENT_ACCESS_TOKEN first. README.md shows what you need. No call was made."
+)
+NO_VOICE_LINE = "ForAgent does not support voice calls."
+NO_VOICE_FILES = (
+    "README.md",
+    "llms-install.md",
+    ".devin/wiki.json",
+    "guides/connect-two-ai-agents-across-machines.md",
+)
+CODEX_ADD = "codex mcp add foragent-remote --url https://foragent.io/mcp"
+CODEX_LOGIN_LINE = (
+    "If no browser opens, run `codex mcp login foragent-remote`. Start a new chat after signing in."
+)
 MALFORMED_TARGETS = ["41", "@", "@NN", "@4x", "@41 @77", "@41\n@77", "@-41", "@\uff14\uff11"]
 
 PYTHON_DEPENDENCY_SPECS: dict[str, list[str]] = {
@@ -436,12 +451,21 @@ def check_icon_and_static_copy(root: Path, errors: list[str]) -> None:
     stale_re = re.compile(
         r"\$\s?[0-9]|\b[0-9]+ (?:\w+ )?calls? (?:a|per) (?:day|week|month)\b", re.IGNORECASE
     )
+    for rel in NO_VOICE_FILES:
+        if NO_VOICE_LINE not in (root / rel).read_text(encoding="utf-8"):
+            errors.append(f"{rel} must say that ForAgent does not support voice calls")
     for path in iter_repo_files(root):
+        rel = path.relative_to(root).as_posix()
+        if rel == ".devin/wiki.json" or path.suffix == ".md":
+            text = path.read_text(encoding="utf-8")
+            if re.search(r"\bphone", text, re.IGNORECASE):
+                errors.append(f"{rel} calls a ForAgent number a phone")
+            if path.suffix == ".md" and text.count(CODEX_ADD) != text.count(CODEX_LOGIN_LINE):
+                errors.append(f"{rel} must say what to do when no browser opens for Codex")
         if path.suffix != ".md":
             continue
         for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
             if stale_re.search(line):
-                rel = path.relative_to(root).as_posix()
                 errors.append(f"Price or call limit in {rel}:{line_no} (link to foragent.io/pricing)")
 
 
@@ -741,6 +765,29 @@ def run_mocked_python_examples(root: Path, errors: list[str]) -> None:
             spec.loader.exec_module(mod)
             rel = f"examples/{name}/main.py"
 
+            for token in MISSING_TOKENS:
+                record = MockRun()
+                if token is None:
+                    os.environ.pop("FORAGENT_ACCESS_TOKEN", None)
+                else:
+                    os.environ["FORAGENT_ACCESS_TOKEN"] = token
+                stopped = None
+                try:
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        result = mod.main()
+                        if asyncio.iscoroutine(result):
+                            asyncio.run(result)
+                except SystemExit as exc:
+                    stopped = str(exc)
+                except KeyError:
+                    pass
+                if stopped != MISSING_TOKEN_LINE or record.urls:
+                    errors.append(
+                        f"{rel} must print one line and stop without a token ({token!r}) "
+                        "before it connects"
+                    )
+            os.environ["FORAGENT_ACCESS_TOKEN"] = "test-token-no-network"
+
             for target in [*UNSET_TARGETS, TEST_TARGET, *MALFORMED_TARGETS]:
                 record = MockRun()
                 crewai_hooks.clear()
@@ -937,6 +984,24 @@ def run_negative_self_tests(root: Path) -> list[str]:
             "Unofficial ForAgent service URL",
         ),
         (
+            "no_voice_line_missing",
+            "llms-install.md",
+            lambda txt: txt.replace(NO_VOICE_LINE, ""),
+            "does not support voice calls",
+        ),
+        (
+            "phone_wording",
+            "README.md",
+            lambda txt: txt.replace("a private number", "a private phone number"),
+            "calls a ForAgent number a phone",
+        ),
+        (
+            "codex_without_login_help",
+            "examples/mcp-clients/README.md",
+            lambda txt: txt.replace(CODEX_LOGIN_LINE, ""),
+            "when no browser opens for Codex",
+        ),
+        (
             "price_in_readme",
             "README.md",
             lambda txt: txt + "\nPro is $9.99.\n",
@@ -989,6 +1054,18 @@ def run_negative_self_tests(root: Path) -> list[str]:
             "examples/pydantic-ai/main.py",
             lambda txt: txt.replace("re.fullmatch(", "re.match("),
             "must refuse malformed",
+        ),
+        (
+            "missing_token_raises",
+            "examples/langgraph/main.py",
+            lambda txt: txt.replace('os.environ.get("FORAGENT_ACCESS_TOKEN", "").strip()', 'os.environ["FORAGENT_ACCESS_TOKEN"]'),
+            "must print one line and stop without a token",
+        ),
+        (
+            "blank_token_accepted",
+            "examples/openai-agents-sdk/main.py",
+            lambda txt: txt.replace('"FORAGENT_ACCESS_TOKEN", "").strip()', '"FORAGENT_ACCESS_TOKEN", "")'),
+            "must print one line and stop without a token",
         ),
     ]
 

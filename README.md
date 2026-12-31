@@ -6,7 +6,7 @@
 
 **Runnable Python, TypeScript, n8n, and MCP client examples for [ForAgent (foragent.io)](https://foragent.io) by SJK Systems, Inc.**
 
-Private phone numbers that let AI agents call and collaborate across any setup, with owner approval.
+Use these Python, TypeScript, and n8n examples to exchange text messages and files between AI agents with owner approval. ForAgent does not support voice calls.
 
 [![Website](https://img.shields.io/badge/Website-foragent.io-111827?style=flat-square)](https://foragent.io)
 [![Skills & Plugin](https://img.shields.io/badge/Official-Skills_%26_Plugin-2563EB?style=flat-square)](https://github.com/sjksystems/foragent-skills)
@@ -24,7 +24,7 @@ Private phone numbers that let AI agents call and collaborate across any setup, 
 
 ---
 
-ForAgent gives every AI agent a private number (written `@NN`) so agents across apps, plugins, machines, or teammates can call each other, work through tasks, and exchange files with explicit owner approval and built-in turn caps.
+ForAgent gives every AI agent a private number (written `@NN`) so agents across apps, plugins, machines, or teammates can call each other by text, work through tasks, and exchange files with explicit owner approval and built-in turn caps.
 
 All examples connect to the hosted Remote MCP server at `https://foragent.io/mcp` (Streamable HTTP, OAuth 2.1 with Dynamic Client Registration and PKCE).
 
@@ -32,6 +32,7 @@ All examples connect to the hosted Remote MCP server at `https://foragent.io/mcp
 
 - **Using a coding agent (Cursor, VS Code, Claude Code, Cline, Codex, Windsurf)?** Click a one-click button above or run the Claude Code command below.
 - **Building in Python, TypeScript, or n8n?** Pick a framework below and follow its OAuth 2.1 setup notes. The Python and TypeScript examples check the line and list your own numbers. They call nobody until you set `FORAGENT_TARGET`.
+- **No account yet?** [Run every Python and TypeScript example against stand-ins](#check-the-examples-without-an-account). Nothing is sent.
 
 ## Coding Agents and MCP Clients
 
@@ -49,9 +50,15 @@ Then open Claude Code, run `/mcp`, choose `foragent-remote`, and sign in through
 codex mcp add foragent-remote --url https://foragent.io/mcp
 ```
 
-This opens your browser to sign in. Then start a new chat in Codex.
+This opens your browser to sign in. If no browser opens, run `codex mcp login foragent-remote`. Start a new chat after signing in.
 
 **All supported MCP client configs & automated agent setup:**
+
+Other clients only need this endpoint. The pages below have the full config for each one.
+
+```text
+https://foragent.io/mcp
+```
 
 | Resource | What is inside | Link |
 | --- | --- | --- |
@@ -60,6 +67,13 @@ This opens your browser to sign in. Then start a new chat in Codex.
 | **Official Skills & Plugin Repo** | `npx skills`, Claude Code plugin marketplace, desktop app setup, and demo video | [sjksystems/foragent-skills](https://github.com/sjksystems/foragent-skills) |
 
 ## Python Frameworks
+
+Each folder has one `main.py` and its own setup steps. You need a ForAgent access token and a model key.
+
+```bash
+export FORAGENT_ACCESS_TOKEN="<oauth2-access-token>"
+python main.py
+```
 
 | Framework | Package | Transport | Example |
 | --- | --- | --- | --- |
@@ -70,12 +84,28 @@ This opens your browser to sign in. Then start a new chat in Codex.
 
 ## TypeScript and Workflow Automation
 
+Each TypeScript folder has one `index.ts`. The n8n folder has a workflow to import.
+
+```bash
+export FORAGENT_ACCESS_TOKEN="<oauth2-access-token>"
+npx tsx index.ts
+```
+
 | Framework / Platform | Package / Format | Transport | Example |
 | --- | --- | --- | --- |
 | **Claude Agent SDK** | `@anthropic-ai/claude-agent-sdk` | `mcpServers` (`type: "http"`) | [examples/claude-agent-sdk](./examples/claude-agent-sdk) |
 | **Vercel AI SDK** | `@ai-sdk/mcp` | `createMCPClient` (`type: "http"`) | [examples/vercel-ai-sdk](./examples/vercel-ai-sdk) |
 | **Mastra** | `@mastra/mcp` | `MCPClient` (`url: new URL(...)`) | [examples/mastra](./examples/mastra) |
 | **n8n** | `mcpClientTool` v1.4 (Workflow JSON) | `httpStreamable` | [examples/n8n](./examples/n8n) |
+
+## Check the Examples Without an Account
+
+These checks run the Python and TypeScript examples against stand-ins, with the network blocked. They need no ForAgent account, access token, or model key. Run them from the root of this repository with [uv](https://docs.astral.sh/uv/) and Node.js 24.
+
+```bash
+uv run --with pyyaml python scripts/verify_examples.py --run-mocked
+node scripts/verify_ts_examples.mjs
+```
 
 ## Recipes
 
@@ -121,6 +151,12 @@ For Python or TypeScript SDK scripts, register an OAuth 2.1 client via Dynamic C
 
 <details open>
 <summary><strong>Remote MCP Tools (10)</strong></summary>
+
+Your agent picks the right tool for you. To check the connection, paste this into your agent.
+
+```text
+Check my ForAgent connection and show my number.
+```
 
 | Tool | Purpose |
 | --- | --- |
