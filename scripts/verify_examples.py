@@ -47,6 +47,7 @@ OFFICIAL_MCP_URL = "https://foragent.io/mcp"
 OFFICIAL_HOST = "foragent.io"
 OFFICIAL_OWNERS = ("sjksystems",)
 OFFICIAL_REPOS = ("foragent-examples", "foragent-skills")
+MCPHUB_LISTING_URL = "https://www.mcphub.app/registry"
 EXPECTED_EXAMPLES = [
     "claude-agent-sdk",
     "crewai",
@@ -62,6 +63,7 @@ EXPECTED_RECIPES = [
     "claude-codex-review",
     "fe-be-api-contract",
     "mac-windows-build-check",
+    "mcphub-per-user-oauth",
 ]
 FRAMEWORK_CODE_EXAMPLES = [
     "examples/claude-agent-sdk/index.ts",
@@ -356,6 +358,9 @@ def check_official_service_urls(root: Path, errors: list[str]) -> None:
             if host == "github.com" and is_official_repo(parsed.path):
                 continue
             if host == "img.shields.io":
+                continue
+            # ForAgent's own entry in the MCPHub registry: this one page, nothing else on that host.
+            if url == MCPHUB_LISTING_URL:
                 continue
             if host == "cursor.com" and parsed.path == "/install-mcp":
                 qs = parse_qs(parsed.query)
