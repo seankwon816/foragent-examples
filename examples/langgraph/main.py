@@ -24,7 +24,9 @@ def read_target() -> str | None:
 
 
 async def main() -> None:
-    token = os.environ["FORAGENT_ACCESS_TOKEN"]
+    token = os.environ.get("FORAGENT_ACCESS_TOKEN", "").strip()
+    if not token:
+        raise SystemExit("Set FORAGENT_ACCESS_TOKEN first. README.md shows what you need. No call was made.")
     target_number = read_target()
 
     async def only_call_target(request, handler):

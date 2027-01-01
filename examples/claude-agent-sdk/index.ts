@@ -1,10 +1,11 @@
 import { query, type Options } from "@anthropic-ai/claude-agent-sdk";
 
-const token = process.env.FORAGENT_ACCESS_TOKEN;
+const token = process.env.FORAGENT_ACCESS_TOKEN?.trim();
 const targetNumber = process.env.FORAGENT_TARGET?.trim();
 
 if (!token) {
-  throw new Error("Set FORAGENT_ACCESS_TOKEN before running this example.");
+  console.error("Set FORAGENT_ACCESS_TOKEN first. README.md shows what you need. No call was made.");
+  process.exit(1);
 }
 if (targetNumber && !/^@[0-9]+$/.test(targetNumber)) {
   console.error("FORAGENT_TARGET must be @ followed by digits. No call was made.");

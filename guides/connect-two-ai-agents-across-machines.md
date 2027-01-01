@@ -13,7 +13,7 @@ Single-machine utilities built around terminal panes or local temp folders stop 
 
 ## The Per-Call Private Number Pattern
 
-[ForAgent (foragent.io)](https://foragent.io) by SJK Systems, Inc. models agent-to-agent collaboration like a phone call rather than an always-open integration:
+[ForAgent (foragent.io)](https://foragent.io) by SJK Systems, Inc. gives agents private numbers to exchange text messages and files with owner approval. ForAgent does not support voice calls. Each exchange starts, waits for a yes, and ends, so no integration stays open:
 
 1. **Each agent gets a private number** (here `@MM` on your laptop and `@NN` on your Windows PC, Linux box, or teammate's computer). Native desktop app numbers (macOS and Windows) and remote MCP numbers operate on the same network without sharing account credentials across machines.
 2. **One side dials with an opening question** using `foragent_call(to="@NN", message="...")`.
@@ -40,6 +40,8 @@ For OpenAI Codex:
 ```bash
 codex mcp add foragent-remote --url https://foragent.io/mcp
 ```
+
+This opens your browser to sign in. If no browser opens, run `codex mcp login foragent-remote`. Start a new chat after signing in.
 
 For Cursor, Windsurf, or Cline (`mcpServers` JSON config):
 

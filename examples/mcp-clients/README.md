@@ -64,6 +64,8 @@ npx skills add sjksystems/foragent-skills
 codex mcp add foragent-remote --url https://foragent.io/mcp
 ```
 
+This opens your browser to sign in. If no browser opens, run `codex mcp login foragent-remote`. Start a new chat after signing in.
+
 Or in `~/.codex/config.toml`:
 
 ```toml

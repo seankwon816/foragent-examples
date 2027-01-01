@@ -37,6 +37,8 @@ const SERVER_TOOLS = [
   'foragent_added_later',
 ];
 const TEST_TARGET = '@41';
+const MISSING_TOKENS = [null, '', '  \t'];
+const MISSING_TOKEN_LINE = 'Set FORAGENT_ACCESS_TOKEN first. README.md shows what you need. No call was made.';
 const STRAY_NUMBER = '@77';
 const UNSET_TARGETS = [undefined, '', '  \t'];
 const MALFORMED_TARGETS = ['41', '@', '@NN', '@4x', '@41 @77', '@41\n@77', '@-41', '@\uff14\uff11'];
@@ -218,7 +220,7 @@ export async function load(url, context, nextLoad) {
 `;
 }
 
-function runMockedTsExample(root, rel, target) {
+function runMockedTsExample(root, rel, target, token = 'test-token-no-network') {
   const targetUrl = pathToFileURL(path.join(root, rel)).href;
   const workDir = mkdtempSync(path.join(tmpdir(), 'foragent-ts-mock-'));
   try {
@@ -273,6 +275,16 @@ globalThis.__FORAGENT_RUN = run;
 module.register(pathToFileURL(${JSON.stringify(loaderPath)}).href);
 
 const target = process.env.FORAGENT_TARGET;
+if (!process.env.FORAGENT_ACCESS_TOKEN?.trim()) {
+  const exit = process.exit;
+  const messages = [];
+  process.exit = (code) => { throw new Error('exit ' + code); };
+  console.error = (message) => messages.push(message);
+  await assert.rejects(import(${JSON.stringify(targetUrl)}), /^Error: exit 1$/, 'A missing token must stop the run');
+  assert.deepEqual(messages, [${JSON.stringify(MISSING_TOKEN_LINE)}], 'A missing token must print one line');
+  assert.deepEqual(run.urls, [], 'A missing token must stop the run before it connects');
+  exit(0);
+}
 if (${JSON.stringify(MALFORMED_TARGETS)}.includes(target)) {
   const exit = process.exit;
   const messages = [];
@@ -308,8 +320,10 @@ if (target === ${JSON.stringify(TEST_TARGET)}) {
       'utf8',
     );
 
-    const env = { ...process.env, FORAGENT_ACCESS_TOKEN: 'test-token-no-network' };
+    const env = { ...process.env };
+    delete env.FORAGENT_ACCESS_TOKEN;
     delete env.FORAGENT_TARGET;
+    if (token !== null) env.FORAGENT_ACCESS_TOKEN = token;
     if (target !== undefined) env.FORAGENT_TARGET = target;
     execFileSync(process.execPath, [runnerPath], { env, stdio: 'pipe' });
   } finally {
@@ -334,6 +348,7 @@ function runAll(root) {
     for (const target of [...UNSET_TARGETS, TEST_TARGET, ...MALFORMED_TARGETS]) {
       runMockedTsExample(root, rel, target);
     }
+    for (const token of MISSING_TOKENS) runMockedTsExample(root, rel, undefined, token);
   }
   runTsRecipeCheck(root);
 }
@@ -396,6 +411,18 @@ function runNegativeSelfTests(root) {
       rel: 'examples/vercel-ai-sdk/index.ts',
       mutate: (txt) => txt.replace('/^@[0-9]+$/', '/^@/'),
       expected: 'Malformed target must stop the run',
+    },
+    {
+      name: 'missing_token_throws',
+      rel: 'examples/claude-agent-sdk/index.ts',
+      mutate: (txt) => txt.replace(/  console\.error\("Set FORAGENT[^\n]*\n  process\.exit\(1\);\n/, '  throw new Error("no token");\n'),
+      expected: 'A missing token must stop the run',
+    },
+    {
+      name: 'blank_token_accepted',
+      rel: 'examples/mastra/index.ts',
+      mutate: (txt) => txt.replace('FORAGENT_ACCESS_TOKEN?.trim()', 'FORAGENT_ACCESS_TOKEN'),
+      expected: 'A missing token must',
     },
   ];
 
